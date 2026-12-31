@@ -1,67 +1,108 @@
-# Fano Science 0.1.0-alpha
+# Fano Science
 
-Fano Science is a standalone native library and command-line toolkit for numerical computing, matrix analysis, and scientific figure generation. It uses Zig 0.17.1, serial Eigen 5.0.1, and static non-JIT Blend2D 0.21.2.
+Fano Science is a standalone native toolkit for matrix analysis, statistical inspection, and scientific figure generation written in Zig. It runs independently of Fano Terminal and exports PDF, SVG, and PNG figures from structured data.
 
-First-party code is licensed under the MIT License (`Copyright (c) 2026 Fabian Figueroa`; see [LICENSE](LICENSE)). All five bundled fonts match their official upstream sources byte-for-byte. Legal review for redistribution of the Linux GCC runtime objects remains open before public distribution.
+Current pre-release: [v0.1.0-alpha](https://github.com/FabianFig/fano-science/releases/tag/v0.1.0-alpha) (MIT License).
 
-## Relationship to Fano Terminal
+![Undamped nonlinear pendulum phase portrait generated natively by Fano Science](gallery/pendulum-phase-paper180-color.png)
 
-Fano Science builds and runs independently of Fano Terminal. It supports terminal inline graphics protocols (Kitty APC and OSC 1337), passive terminal geometry discovery, and JSON-RPC graphics sessions over standard I/O, but it does not require a Fano Terminal checkout. Persistent computational sessions are out of scope for 0.1.0-alpha.
+*Nonlinear pendulum phase portrait generated directly by `fanosci-figure` from `fixtures/l06-1/pendulum.json`, including RK45 trajectories, equilibria classification, and disclosed numerical Hamiltonian drift.*
 
-## Capabilities
+## Getting started
 
-- `fanosci` CLI: CSV statistical inspection (`inspect`) and JSON/CSV matrix analysis (`matrix`), covering SVD, numerical rank, trace, determinant, and optional symmetric or general eigenanalysis.
-- `fanosci-figure` CLI: figure export to PDF 1.7, SVG, and PNG for `matrix`, `stats`, `field`, `telemetry`, `image`, `colormap-specimen`, and `specimen`, plus `session` (interactive graphics JSON-RPC) and `delete` (Kitty image cleanup).
-- C ABI v1 shared library (`fano_sci.dll` / `libfano_sci.so` and `fano_sci_c.h`): versioned C interface (`FANO_SCI_C_ABI_VERSION = 1`, 192-byte `FanoSciMatrixSummary` on `x86_64`) for C and foreign-language callers. No long-term cross-version stability promise is made for 0.1.0-alpha.
-- Python adapter (`python/fano_sci/`): stdlib `ctypes` wrapper with zero-copy NumPy `__array_interface__` support and `FANO_SCI_LIB` library path override (experimental).
-- Zig module (`@import("fano_sci")`): scene, layout, export, and terminal protocol APIs (experimental; no stability guarantee).
+### Option A: Windows runtime bundle (`x86_64`)
 
-## Supported platforms and dependencies
+Download `fano-sci-0.1.0-alpha-x86_64-windows-runtime.zip` from the [v0.1.0-alpha release](https://github.com/FabianFig/fano-science/releases/tag/v0.1.0-alpha), verify its SHA-256 against `SHA256SUMS.txt`, and extract it to any directory. The packaged bundle includes `examples/` and `fonts/` adjacent to the executables:
 
-Qualified targets are `x86_64-windows-gnu` and `x86_64-linux-gnu` (Ubuntu 24.04). ARM64 and macOS are unsupported.
+```powershell
+# Check versions
+.\fanosci.exe --version
+.\fanosci-figure.exe --version
 
-Required components:
+# Analyze the bundled rotation matrix example
+.\fanosci.exe matrix .\examples\rotation.json --output-format json --eigen
 
-- Zig 0.17.1 (build-time only; exact version checked in `build.zig`).
-- Blend2D 0.21.2 (Zlib, static non-JIT; built from source via `scripts/build_blend2d.py`).
-- Eigen 5.0.1 (MPL-2.0, header-only, `EIGEN_MPL2_ONLY`, `EIGEN_DONT_PARALLELIZE`).
-- Linux `x86_64` GCC 13 runtime helpers (`_divxc3.o`, `_mulxc3.o`) for SysV `_Complex long double` compatibility under Zig.
-- Five SHA-256-pinned SIL OFL 1.1 fonts under `assets/fonts/` (no silent fallback to system fonts).
-
-## Basic usage
-
-```sh
-# Print software release version (0.1.0-alpha)
-fanosci-figure --version
-fanosci --version
-
-# Analyze a matrix and write JSON to stdout
-fanosci matrix fixtures/l02-1/rotation.json --output-format json
-fanosci matrix fixtures/l02-1/rotation.json --output-format json --eigen
-
-# Export a linear transformation figure to PDF 1.7
-fanosci-figure matrix fixtures/l02-1/rotation.json --figure transformation --export out.pdf
-
-# Print a telemetry register and inline Kitty image
-fanosci-figure telemetry fixtures/l07-1/ml-training-run.jsonl --register --no-color
-fanosci-figure telemetry fixtures/l07-1/ml-training-run.jsonl --figure training-curve \
-  --register --no-color --inline kitty
-
-# Start an interactive graphics JSON-RPC session over stdin/stdout
-fanosci-figure session --font-dir ./assets/fonts
+# Export a linear transformation figure using the bundled fonts
+.\fanosci-figure.exe matrix .\examples\rotation.json `
+  --figure transformation --eigen --treatment color `
+  --font-dir .\fonts --export out-rotation.png
 ```
 
-## Limitations
+### Option B: Build from source (Windows or Linux `x86_64`)
 
-Matrices are bounded to 128x128 in IEEE 754 binary64 arithmetic. Determinant evaluation performs exact IEEE 754 round-to-nearest-even rounding over the computed `FullPivLU` factors. It does not guarantee a correctly rounded exact determinant for arbitrary ill-conditioned input matrices. Foreign C++ allocations (Eigen and Blend2D) are not tracked by Zig's allocator counter, and hard process memory ceilings or backend deadlines are not enforced. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the complete list.
+Linux `x86_64` (Ubuntu 24.04) is qualified and buildable from source. A precompiled Linux runtime archive is not currently distributed in `v0.1.0-alpha`. See [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md) for full build steps.
 
-## Documentation
+From a built source checkout:
 
+```sh
+./zig-out/bin/fanosci matrix fixtures/l02-1/rotation.json --output-format json --eigen
+
+./zig-out/bin/fanosci-figure matrix fixtures/l02-1/rotation.json \
+  --figure transformation --eigen --treatment color \
+  --font-dir assets/fonts --export out-rotation.png
+```
+
+## Representative figures
+
+All figures below are unmodified native `fanosci-figure` exports. See the [full figure gallery](gallery/README.md) for all 11 figures, exact reproducing CLI commands, scientific limitations, and PDF originals.
+
+| Linear transformation | Statistical distribution |
+| :---: | :---: |
+| ![Linear transformation figure](gallery/rotation-paper180-color.png) | ![Bimodal histogram and ECDF](gallery/bimodal-dist-paper180.png) |
+| *Orthogonal 90-degree rotation with SVD and eigenanalysis notes (`fixtures/l02-1/rotation.json`).* | *Histogram and empirical cumulative distribution function (`fixtures/l05-1/bimodal.csv`).* |
+| **Correlation and missingness atlas** | **Synthetic microscopy inspection** |
+| ![Correlation and missingness atlas](gallery/integrated-atlas-paper180-color.png) | ![Synthetic calibrated fluorescence microscopy atlas](gallery/microscopy-atlas-paper180-color.png) |
+| *Correlation and missingness atlas over 60 rows and 5 columns (`fixtures/l05-1/integrated.csv`).* | *Synthetic calibrated fluorescence microscopy fixture with masked pixels and transect (`fixtures/l08-1/microscopy-cells.json`).* |
+
+Additional gallery figures cover dark-terminal transformations, ill-conditioned matrices, scalar potential fields, synthetic ML training telemetry, typography specimens, and OKLab colormaps in [gallery/README.md](gallery/README.md).
+
+## Capabilities and interfaces
+
+- **`fanosci` CLI:** CSV statistical inspection (`inspect`) and JSON/CSV matrix analysis (`matrix`) reporting numerical rank, singular values, condition estimates, trace, determinant, and optional symmetric or general eigenanalysis.
+- **`fanosci-figure` CLI:** Native PDF 1.7, SVG, and PNG export across matrix transformations, statistics, scalar fields, ODE phase portraits, telemetry streams, and scientific images, plus optional Kitty APC and OSC 1337 inline terminal graphics.
+- **C ABI v1 (`fano_sci.dll` / `libfano_sci.so`):** Versioned C interface with explicit ownership and free functions.
+- **Python adapter (`python/fano_sci/`):** Standard-library `ctypes` wrapper with optional zero-copy NumPy `__array_interface__` support (experimental).
+- **Zig module (`@import("fano_sci")`):** Scene, layout, colormap, export, and terminal protocol APIs (experimental).
+
+Example using the Python adapter against a runtime bundle:
+
+```python
+import json
+from fano_sci import FanoSci
+
+sci = FanoSci(library_path=r"C:\path\to\fano_sci.dll")
+matrix = json.load(open(r"C:\path\to\examples\rotation.json"))
+summary = sci.analyze_matrix(matrix, eigen=True)
+print(summary.shape, summary.numerical_rank, summary.singular_values, summary.det_value)
+```
+
+## Dependencies and technical limitations
+
+Fano Science does not implement every numerical or rendering algorithm from scratch. It uses:
+
+- **Eigen 5.0.1** (MPL-2.0, header-only, serial) for matrix decompositions and eigenanalysis.
+- **Blend2D 0.21.2** (Zlib, static non-JIT) for native vector/raster rendering.
+- **Five pinned SIL OFL 1.1 fonts** (STIX Two Text/Math and IBM Plex Sans/Mono/Arabic) with no silent fallback to system fonts.
+
+Key limitations:
+
+- Supported platforms are `x86_64-windows-gnu` and `x86_64-linux-gnu` (Ubuntu 24.04). macOS and ARM64 are unsupported.
+- Matrices are bounded to 128x128 in IEEE 754 binary64 arithmetic. Determinant rounding is exact over the computed `FullPivLU` factors, not a symbolic exact determinant for arbitrarily ill-conditioned inputs.
+- Persistent computational sessions are excluded from `v0.1.0-alpha`.
+
+Exact compiler version requirements, C ABI layout details, allocation tracking notes, and numerical edge cases are documented in [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md), [docs/PUBLIC_API.md](docs/PUBLIC_API.md), and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+## Documentation and license
+
+- [Figure gallery](gallery/README.md)
 - [Installation and build guide](docs/INSTALL_AND_BUILD.md)
-- [CLI command reference](docs/CLI_REFERENCE.md)
-- [Public Zig, C ABI v1, and Python API guide](docs/PUBLIC_API.md)
+- [CLI reference](docs/CLI_REFERENCE.md)
+- [Public API guide](docs/PUBLIC_API.md)
 - [Limitations and numerical accuracy](docs/LIMITATIONS.md)
-- [Reproducible build and verification commands](docs/REPRODUCE.md)
+- [Reproducible commands](docs/REPRODUCE.md)
 - [Release notes](docs/RELEASE_NOTES.md)
+- [Roadmap](ROADMAP.md)
+- [Contributing](CONTRIBUTING.md)
 - [Licensing](docs/LICENSING.md) and [third-party notices](THIRD_PARTY_NOTICES.md)
-- [Documentation style guide](docs/STYLE_GUIDE.md)
+
+First-party code is licensed under the MIT License (`Copyright (c) 2026 Fabian Figueroa`). See [LICENSE](LICENSE).
