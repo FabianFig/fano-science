@@ -1,0 +1,47 @@
+{
+  "double_well": {
+    "file": "double_well.json",
+    "sha256": "5f2f8fb6149a33a67f2ceec22c7a082899a10937b859edfeef4467de4439fb24",
+    "bytes": 376
+  },
+  "vortex_phase": {
+    "file": "vortex_phase.json",
+    "sha256": "4e1d4c933595893f46c0f9fef9b489efc538089f34b2896727cbb0af52285c6c",
+    "bytes": 388
+  },
+  "sampled_hole": {
+    "file": "sampled_hole.json",
+    "sha256": "b41b5f6591bade8858d0d92461e6751a28abe5339fa00d67b811d523055a8961",
+    "bytes": 15338
+  },
+  "pendulum": {
+    "file": "pendulum.json",
+    "sha256": "7a8657e69828013b324e4e1ea5987c51e39c95fda62081b4d5778b6c8e1e1e81",
+    "bytes": 770
+  },
+  "vanderpol": {
+    "file": "vanderpol.json",
+    "sha256": "3778e072472b032eea4a198def4c35a4ecd4cdad1adfd3ad3b1e71c0242ea5a0",
+    "bytes": 712
+  },
+  "damped_spiral": {
+    "file": "damped_spiral.json",
+    "sha256": "1fec3ccfb417de8effe1487ec7d712618206b0653fd1a3f33719e886c93422c0",
+    "bytes": 577
+  },
+  "saddle": {
+    "file": "saddle.json",
+    "sha256": "436abdca1c0863f2257a5a88ddaae02216306ff96b844e75e6a20b2265abaf05",
+    "bytes": 651
+  },
+  "flat_constant": {
+    "file": "flat_constant.json",
+    "sha256": "45471626abd29a63e79f63f032e9e9b4469bd2eb403273167007b3d1eeb94d52",
+    "bytes": 338
+  },
+  "blowup_ode": {
+    "file": "blowup_ode.json",
+    "sha256": "602c41c34055538cdd222a944a85a707100908aea42e6d2dcd06a2cd2987cbed",
+    "bytes": 554
+  }
+}

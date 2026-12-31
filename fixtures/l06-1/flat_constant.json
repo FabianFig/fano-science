@@ -1,0 +1,21 @@
+{
+  "kind": "analytic_scalar",
+  "family": "constant",
+  "title": "Constant flat scalar field",
+  "formula": "f(x,y) = 2.5",
+  "domain": {
+    "x_min": -1.5,
+    "x_max": 1.5,
+    "y_min": -1.5,
+    "y_max": 1.5
+  },
+  "grid": {
+    "nx": 25,
+    "ny": 25
+  },
+  "levels": 10,
+  "colormap": "sequential",
+  "params": {
+    "c": 2.5
+  }
+}

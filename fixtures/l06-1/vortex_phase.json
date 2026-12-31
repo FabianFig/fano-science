@@ -1,0 +1,22 @@
+{
+  "kind": "analytic_scalar",
+  "family": "vortex_phase",
+  "title": "Cyclic phase field (vortex)",
+  "formula": "theta(x,y) = atan2(y, x), r >= 0.25",
+  "domain": {
+    "x_min": -1.6,
+    "x_max": 1.6,
+    "y_min": -1.6,
+    "y_max": 1.6
+  },
+  "grid": {
+    "nx": 81,
+    "ny": 81
+  },
+  "levels": 12,
+  "colormap": "cyclic",
+  "periodic": true,
+  "params": {
+    "r_mask": 0.25
+  }
+}

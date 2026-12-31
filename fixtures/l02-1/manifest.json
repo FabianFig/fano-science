@@ -1,0 +1,552 @@
+[
+  {
+    "name": "scalar",
+    "path": "fixtures/l02-1/scalar.json",
+    "shape": [
+      1,
+      1
+    ],
+    "singular_expected": [
+      5
+    ],
+    "sha256": "da7aa4da157522067c1fb6bfe5e2fcb1e76c7a87c47900e8682dcf03ff046e1f"
+  },
+  {
+    "name": "identity",
+    "path": "fixtures/l02-1/identity.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1,
+      1
+    ],
+    "sha256": "d7cdc790887c472f0c3932395eaa5eef0f19225cb20f85d2c96c396a8ccc716a"
+  },
+  {
+    "name": "zero",
+    "path": "fixtures/l02-1/zero.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      0,
+      0
+    ],
+    "sha256": "9cec8c00cbff0d6ffd993cb0cc4895d9dd6e7c0128036eba9f3036b7fdf30b18"
+  },
+  {
+    "name": "diagonal",
+    "path": "fixtures/l02-1/diagonal.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      3,
+      2
+    ],
+    "sha256": "ea063fe046b23e107baf4f20efbcaba19d7693571802bb3c267acedd9e28f123"
+  },
+  {
+    "name": "tall",
+    "path": "fixtures/l02-1/tall.json",
+    "shape": [
+      3,
+      2
+    ],
+    "singular_expected": [
+      4,
+      3
+    ],
+    "sha256": "f7cc33279e57e3679a25722c331a2e9f54d5c0e0ca8dd29c3d8569a4063c0716"
+  },
+  {
+    "name": "wide",
+    "path": "fixtures/l02-1/wide.json",
+    "shape": [
+      2,
+      3
+    ],
+    "singular_expected": [
+      4,
+      3
+    ],
+    "sha256": "4a912b1d266d12b2d726287e4a37a1264f6ed0e75adca9fec2294f162daae3bc"
+  },
+  {
+    "name": "symmetric",
+    "path": "fixtures/l02-1/symmetric.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      3,
+      1
+    ],
+    "sha256": "9b63a2bb25a3e168897b4b7d39e483134aa66e78c67783535ed9e0100207e0f3"
+  },
+  {
+    "name": "nearly-symmetric",
+    "path": "fixtures/l02-1/nearly-symmetric.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": null,
+    "sha256": "02ca6f097aa4852bd139e5274a7aec71373223fc83e8e9ba1934871f47be5524"
+  },
+  {
+    "name": "rank-deficient",
+    "path": "fixtures/l02-1/rank-deficient.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": null,
+    "sha256": "8709ecb6f90eaf3a0b263e1c6b974a8f23499c300f6e9ebe7855d6808695efac"
+  },
+  {
+    "name": "computed-zero",
+    "path": "fixtures/l02-1/computed-zero.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1,
+      0
+    ],
+    "sha256": "1d5b639a1a50d7451e52b166e05cc894920ce5278260305f8ac3528f4820e919"
+  },
+  {
+    "name": "repeated",
+    "path": "fixtures/l02-1/repeated.json",
+    "shape": [
+      3,
+      3
+    ],
+    "singular_expected": [
+      3,
+      2,
+      2
+    ],
+    "sha256": "78e50c354a9cc2c9a873696c736a61c0b52ed5e564b545274558af4f2e061a62"
+  },
+  {
+    "name": "defective",
+    "path": "fixtures/l02-1/defective.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1.618033988749895,
+      0.6180339887498949
+    ],
+    "sha256": "51192e1a3836eaf3a6ca3265f2ab728b83b526eee50150572ce49d23ae1013fc"
+  },
+  {
+    "name": "rotation",
+    "path": "fixtures/l02-1/rotation.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1,
+      1
+    ],
+    "sha256": "81e938b22c33b90405735b2459bfd948c5815225413d7977b8adc532b48becbc"
+  },
+  {
+    "name": "reflection",
+    "path": "fixtures/l02-1/reflection.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1,
+      1
+    ],
+    "sha256": "2c13ca350041739ae7de2bff4f0a4ad0014cf54fda32c0b6854bd034ff6a7480"
+  },
+  {
+    "name": "shear",
+    "path": "fixtures/l02-1/shear.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      2.414213562373095,
+      0.41421356237309515
+    ],
+    "sha256": "065676eabf803ff175b7cc3303901d6e916e0913276e5bbdffddd460c595a9aa"
+  },
+  {
+    "name": "ill-conditioned",
+    "path": "fixtures/l02-1/ill-conditioned.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1,
+      1e-16
+    ],
+    "sha256": "eb04492ff1a720021bf9c69429645b46cb56bad994857aa5c5f42a33bc43aa52"
+  },
+  {
+    "name": "det-overflow",
+    "path": "fixtures/l02-1/det-overflow.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1e+200,
+      1e+200
+    ],
+    "sha256": "ce4c659a8cf7437b71be313577a5caf2b0ccd6f14a34b43d3bb53bc710b181b6"
+  },
+  {
+    "name": "det-underflow",
+    "path": "fixtures/l02-1/det-underflow.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1e-200,
+      1e-200
+    ],
+    "sha256": "96cde686e246ffc440f341827d8b3a4c8dcf2ecb819b1d526c67372711f6783f"
+  },
+  {
+    "name": "huge",
+    "path": "fixtures/l02-1/huge.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1e+308,
+      1
+    ],
+    "sha256": "67f89fb4a6b48fca39d85a4f239a1575698cd0a0509f3eb003703ca134f04b10"
+  },
+  {
+    "name": "range",
+    "path": "fixtures/l02-1/range.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1e+308,
+      1e-308
+    ],
+    "sha256": "b2387513c02ad8f820e849378200b9a4e00696491d47980d14cba50e1677ea5b"
+  },
+  {
+    "name": "tiny",
+    "path": "fixtures/l02-1/tiny.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      2e-310,
+      1e-310
+    ],
+    "sha256": "dc9725c5dc71c009777b099c603e7dbca181573f0ff48132e58b8ca19ac3aba2"
+  },
+  {
+    "name": "rank",
+    "path": "fixtures/l02-1/rank.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      1,
+      1e-13
+    ],
+    "sha256": "5aa60f3bcf6587fc510542c8ee3187ebb8159064bde98daee70b870d9ad6b192"
+  },
+  {
+    "name": "tokens",
+    "path": "fixtures/l02-1/tokens.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": null,
+    "sha256": "e701aa5e45c0e52d3eccffc300a95fb457dc83629cd6aed77804b2ca52fafe02"
+  },
+  {
+    "name": "token-underflow",
+    "path": "fixtures/l02-1/token-underflow.json",
+    "shape": [
+      1,
+      1
+    ],
+    "singular_expected": [
+      0
+    ],
+    "sha256": "7437f21b1ba30cf2e898b6beee513f3cc447c249170f6404081194e7eaa696af"
+  },
+  {
+    "name": "negative-zero-integer",
+    "path": "fixtures/l02-1/negative-zero-integer.json",
+    "shape": [
+      1,
+      1
+    ],
+    "singular_expected": [
+      0
+    ],
+    "sha256": "ac51364372bca40c1a3e9074900a688f72e5e1e4e1d5c81a9ee76eec8e24eaa7"
+  },
+  {
+    "name": "trace-cancellation",
+    "path": "fixtures/l02-1/trace-cancellation.json",
+    "shape": [
+      3,
+      3
+    ],
+    "singular_expected": [
+      1e+308,
+      1e+308,
+      1
+    ],
+    "sha256": "a4eb2f063e58bf442773b563f3b757e145dd706f54d2fbc142e6de8521a86ed0"
+  },
+  {
+    "name": "det-subnormal-rounding",
+    "path": "fixtures/l02-1/det-subnormal-rounding.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": [
+      0.75,
+      5e-324
+    ],
+    "sha256": "20133ccd99010379214d9b4d36aaa24b3c595837c0d73089e679c52deafa06e2"
+  },
+  {
+    "name": "dense-2",
+    "path": "fixtures/l02-1/dense-2.json",
+    "shape": [
+      2,
+      2
+    ],
+    "singular_expected": null,
+    "sha256": "e8400c538f06daaa311f442edeb842574d77d6d085751c472ce72667a3b789f4"
+  },
+  {
+    "name": "dense-8",
+    "path": "fixtures/l02-1/dense-8.json",
+    "shape": [
+      8,
+      8
+    ],
+    "singular_expected": null,
+    "sha256": "35126343723a56f0b63f08ea5686302d153e004885622ea0776c347dd6eec4b7"
+  },
+  {
+    "name": "dense-32",
+    "path": "fixtures/l02-1/dense-32.json",
+    "shape": [
+      32,
+      32
+    ],
+    "singular_expected": null,
+    "sha256": "a27c33a7efbc82abc8cd25b88e93eca518a33db98ff10f34b0e2e64574f988ec"
+  },
+  {
+    "name": "dense-64",
+    "path": "fixtures/l02-1/dense-64.json",
+    "shape": [
+      64,
+      64
+    ],
+    "singular_expected": null,
+    "sha256": "d29eece40ca8557caacf38f08d3615e4f5fd8bbb6c80d773c26bea1fae3a6d65"
+  },
+  {
+    "name": "dense-128",
+    "path": "fixtures/l02-1/dense-128.json",
+    "shape": [
+      128,
+      128
+    ],
+    "singular_expected": null,
+    "sha256": "a0e45b72e53b985193e51410f8774d1114af7dbd7a6fd286622c0fb6a5db5f2e"
+  },
+  {
+    "name": "tall-128x64",
+    "path": "fixtures/l02-1/tall-128x64.json",
+    "shape": [
+      128,
+      64
+    ],
+    "singular_expected": null,
+    "sha256": "8eccacbcf44104d3f30d4705eba20ceea1725842c16766e22bac9377acc346d1"
+  },
+  {
+    "name": "wide-64x128",
+    "path": "fixtures/l02-1/wide-64x128.json",
+    "shape": [
+      64,
+      128
+    ],
+    "singular_expected": null,
+    "sha256": "29ecb16472b0ba42c5d68b3cd39945bbf4a05135d3dacc18ad94c9102de05cd9"
+  },
+  {
+    "name": "max-identity",
+    "path": "fixtures/l02-1/max-identity.json",
+    "shape": [
+      128,
+      128
+    ],
+    "singular_expected": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sha256": "71f6917131e883ed24ce0bb78f6bb04ede35904fbdb053dbe9844b306edf5e95"
+  }
+]

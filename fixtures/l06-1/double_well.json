@@ -1,0 +1,22 @@
+{
+  "kind": "analytic_scalar",
+  "family": "double_well",
+  "title": "Two-well scalar potential",
+  "formula": "V(x,y) = (x^2 - 1)^2 + y^2 + 0.3xy",
+  "domain": {
+    "x_min": -1.8,
+    "x_max": 1.8,
+    "y_min": -1.4,
+    "y_max": 1.4
+  },
+  "grid": {
+    "nx": 81,
+    "ny": 65
+  },
+  "levels": 12,
+  "colormap": "sequential",
+  "params": {
+    "a": 1.0,
+    "b": 0.3
+  }
+}

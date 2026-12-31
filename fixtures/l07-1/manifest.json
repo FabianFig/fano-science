@@ -1,0 +1,44 @@
+{
+  "ml_training_run": {
+    "file": "ml-training-run.jsonl",
+    "records": 2400,
+    "bytes": 319037,
+    "sha256": "3e666012538208b1230efecdda15865f3cd410f4d173b6b3e7dfec3618f76b4c",
+    "description": "2,400-step ML training run with sparse validation, cosine lr, grad_norm spike at step 1187, and checkpoints."
+  },
+  "multi_seed_sweep": {
+    "file": "multi-seed-sweep.jsonl",
+    "records": 572,
+    "bytes": 44949,
+    "sha256": "ec7baaa2ec2b0dd9cf66696a04d5eff7af824ad3563ec70b0eb79beae3923917",
+    "description": "2 configs x 5 seeds (1 early termination at step 320, 1 high-variance seed)."
+  },
+  "solver_convergence": {
+    "file": "solver-convergence.jsonl",
+    "records": 80,
+    "bytes": 8063,
+    "sha256": "04d10458ccc053afc7b04eee3230aa621f4882007589305a5ab8075ab99a5575",
+    "description": "Iterative solver convergence from 1e0 to 1e-14 with restart marker at iteration 42."
+  },
+  "diverged_run": {
+    "file": "diverged-run.jsonl",
+    "records": 260,
+    "bytes": 25167,
+    "sha256": "47b87527db75fc5114e6a58e6658f0bcb965e4a117c79fe067733207a29f2482",
+    "description": "Training run exploding after step 160 and turning NaN/Inf from step 185 onward."
+  },
+  "high_volume_stream": {
+    "file": "high-volume-stream.jsonl",
+    "records": 20000,
+    "bytes": 1486771,
+    "sha256": "a203a09c5e79e0efe9d6acccd72b1a8105148fb605c24ee825c4662e5abb6dd8",
+    "description": "20,000-step stream with injected needle spikes at steps 4321, 11111, 17890."
+  },
+  "degenerate_telemetry": {
+    "file": "degenerate-telemetry.jsonl",
+    "records": 5,
+    "bytes": 298,
+    "sha256": "98869c859e17d3e269ad95bdb12ffc940441b6199f76f2897d42f30b641c5cb3",
+    "description": "Adversarial unsorted/duplicate steps, non-positive and NaN metric values."
+  }
+}

@@ -1,0 +1,1 @@
+{"schema_version": "draft-1", "columns": {"id": {"type": "string"}, "x": {"type": "float64", "unit": "kg\u00b7m\u207b\u00b2", "missing_tokens": ["NA"]}, "literal": {"type": "string", "unit": "<literal> \\ \" unit"}, "empty": {"type": "float64"}, "rounded": {"type": "float64"}}}

@@ -1,0 +1,16 @@
+.{
+    .name = .fano_external_consumer,
+    .version = "0.1.0",
+    .fingerprint = 0x4efcfa22d4c36297,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .fano_sci = .{
+            .path = "../..",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

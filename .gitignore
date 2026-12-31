@@ -1,0 +1,28 @@
+# Zig build caches and outputs
+.zig-cache/
+zig-out/
+examples/external_consumer/.zig-cache/
+examples/external_consumer/zig-out/
+
+# Generated runtime and source packages
+dist/
+*.tar.gz
+*.zip
+
+# Compiled Blend2D artifacts
+third_party/blend2d/build/
+
+# Generated Linux GCC runtime helper objects
+third_party/gcc-runtime/
+
+# Python caches and local environment files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+
+# Private verification and parity outputs
+verification/
+parity-out/

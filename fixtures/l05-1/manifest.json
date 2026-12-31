@@ -1,0 +1,100 @@
+{
+  "integrated": {
+    "file": "integrated.csv",
+    "rows": 60,
+    "columns": [
+      "group",
+      "temp_c",
+      "flux_mw",
+      "decay_ms",
+      "pressure_kpa",
+      "residual_mv"
+    ],
+    "sha256": "f0b57d7a247ccc06483b87f3b05bec48d7861f504739c3da6ed4c904cc899f31",
+    "description": "Primary 60-row multi-column dataset (5 numeric + 1 categorical group) with positive/negative correlations, differing scales, and sparse missing values."
+  },
+  "bimodal": {
+    "file": "bimodal.csv",
+    "rows": 80,
+    "columns": [
+      "mode",
+      "signal",
+      "magnitude"
+    ],
+    "sha256": "47f6325abe8ac93732feb53bb9b0dac53cf95c8b90bea69489d666b324aae689",
+    "description": "80-row bimodal distribution showing two clearly separated modes hidden by bare mean +/- SD."
+  },
+  "heavy_tailed": {
+    "file": "heavy_tailed.csv",
+    "rows": 48,
+    "columns": [
+      "latency_ms",
+      "delta_uv",
+      "log_latency"
+    ],
+    "sha256": "b8124ee6b765417f9cc32c296d81d146e6ebde085f0b5956590eebcb5e901fea",
+    "description": "48-row heavy-tailed positive and signed dataset with extreme outliers exercising log10 and symlog scales."
+  },
+  "high_missing": {
+    "file": "high_missing.csv",
+    "rows": 24,
+    "columns": [
+      "sensor_a",
+      "sensor_b",
+      "sensor_c",
+      "ref_d"
+    ],
+    "sha256": "5ef487d41aa0851eaffd047163093a27c50561466e83db7dea729560f76fe8c0",
+    "description": "24-row dataset with varying high missingness rates (0% to 75%) across columns."
+  },
+  "constant": {
+    "file": "constant.csv",
+    "rows": 12,
+    "columns": [
+      "const_col",
+      "varying_col"
+    ],
+    "sha256": "323a01e65ed7b4bdb8860bb84832377650fb7ec723fd1480cc5016af422321a2",
+    "description": "Constant zero-variance column paired with a linear varying column."
+  },
+  "tiny_n1": {
+    "file": "tiny_n1.csv",
+    "rows": 1,
+    "columns": [
+      "x",
+      "y"
+    ],
+    "sha256": "584d4254d8cd61212f550f1f2876c4f8bb479322b004e96afc97e88d460cc65a",
+    "description": "Tiny sample n = 1."
+  },
+  "tiny_n2": {
+    "file": "tiny_n2.csv",
+    "rows": 2,
+    "columns": [
+      "x",
+      "y"
+    ],
+    "sha256": "8685a087aaafa868cb57bcc27f791e7a97a040d471fc44fbcf909d05249a799d",
+    "description": "Tiny sample n = 2."
+  },
+  "all_missing": {
+    "file": "all_missing.csv",
+    "rows": 10,
+    "columns": [
+      "empty_a",
+      "valid_b"
+    ],
+    "sha256": "62593164f023466c0362b707427642b59246eab9087d946ad3ac84c591c59dda",
+    "description": "Column with zero valid observations (all missing)."
+  },
+  "extreme_scale": {
+    "file": "extreme_scale.csv",
+    "rows": 10,
+    "columns": [
+      "tiny_val",
+      "huge_val"
+    ],
+    "sha256": "a4661e823e54e8f131ce6c0bef0b16626f2dc311cab3073ba82487cd99307501",
+    "description": "Very small (1e-12) and very large (1e12) finite values."
+  }
+}

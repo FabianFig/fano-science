@@ -1,0 +1,201 @@
+{
+  "manifest_version": "s02-1",
+  "generated_from": "fano-native-lab L09.2 baseline",
+  "first_party_license": {
+    "status": "RESOLVED_OWNER_APPROVED",
+    "license": "MIT",
+    "copyright": "Copyright (c) 2026 Fabian Figueroa",
+    "license_file": "LICENSE",
+    "note": "Owner approved MIT License for first-party Fano Science code (BLK-01). Third-party obligations (BLK-02, REQ-03) remain independently tracked."
+  },
+  "dependencies": [
+    {
+      "name": "zig",
+      "version": "0.17.1",
+      "role": "build toolchain (Zig compiler, C/C++ compiler, linker, archiver, bundled libc++/libc++abi/libunwind, MinGW CRT headers/libs for Windows)",
+      "upstream_url": "https://ziglang.org/download/",
+      "sha256": "8d6f248cdb0fc2ecd5e17c5282ef3f8a4b614beac12e6d27d12462cde59fe56b",
+      "sha256_scope": "zig.exe binary digest recorded in DEPENDENCIES_L03.json",
+      "license": "MIT (compiler); Apache-2.0 WITH LLVM-exception (libc++, libc++abi, libunwind); ZPL/MinGW notices for Windows CRT",
+      "build_configuration": "Pinned preinstalled toolchain; exact version asserted in build.zig",
+      "supported_targets": [
+        "x86_64-windows-gnu",
+        "x86_64-linux-gnu"
+      ],
+      "runtime_redistribution": "Include libcxx-LICENSE.txt, libcxxabi-LICENSE.txt, libunwind-LICENSE.txt, and mingw-COPYING.txt (Windows)"
+    },
+    {
+      "name": "blend2d",
+      "version": "0.21.2",
+      "role": "2D vector/raster rendering, PNG encoding, TrueType outline extraction",
+      "upstream_url": "https://blend2d.com/download/blend2d-0.21.2.tar.gz",
+      "archive_sha256": "234ba57a64153c96885a6271f15fdcf6c594ac8cb03adaad19abb8d3b2b533fa",
+      "license": "Zlib",
+      "license_file": "third_party/licenses/Blend2D-Zlib.txt",
+      "build_configuration": "Static library built from source via scripts/build_blend2d.py; -std=c++17 -O2 -DNDEBUG -DBL_STATIC -DBL_BUILD_NO_JIT -DBL_BUILD_OPT_AVX512 -fno-fast-math -ffp-contract=off -fvisibility=hidden with per-file SIMD flags (SSE2 baseline through AVX-512 runtime dispatch); no AsmJit",
+      "supported_targets": [
+        "x86_64-windows-gnu",
+        "x86_64-linux-gnu"
+      ],
+      "runtime_redistribution": "Statically linked; include Blend2D-Zlib.txt"
+    },
+    {
+      "name": "eigen",
+      "version": "5.0.1",
+      "role": "Header-only linear algebra (JacobiSVD, FullPivLU, EigenSolver, SelfAdjointEigenSolver)",
+      "upstream_url": "https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz",
+      "archive_sha256": "e9c326dc8c05cd1e044c71f30f1b2e34a6161a3b6ecf445d56b53ff1669e3dec",
+      "sha256_scope": "Locally observed pin over HTTPS (not an upstream signed checksum)",
+      "license": "MPL-2.0 (EIGEN_MPL2_ONLY)",
+      "license_file": "third_party/licenses/Eigen-MPL-2.0.txt",
+      "build_configuration": "Header-only compiled into src/backend/eigen.cpp with -std=c++17 -O2 -fno-fast-math -ffp-contract=off -DEIGEN_DONT_PARALLELIZE -DEIGEN_MPL2_ONLY",
+      "supported_targets": [
+        "x86_64-windows-gnu",
+        "x86_64-linux-gnu"
+      ],
+      "runtime_redistribution": "Include Eigen-MPL-2.0.txt and preserve unmodified Eigen source headers"
+    },
+    {
+      "name": "gcc-complex-runtime-objects",
+      "version": "13.3.0-6ubuntu2~24.04.2",
+      "role": "Linux x86_64 SysV _Complex long double (f80) return ABI helpers (_divxc3.o, _mulxc3.o) required by Eigen complex operations under Zig cross-compilation",
+      "upstream_url": "Ubuntu 24.04 noble pool/main/g/gcc-13/libgcc-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb (binary .deb SHA-256: 577669ab6c521d0b874575d0a680b716cbc8bbdcd03840551c61fe249a4b7b4c)",
+      "objects": {
+        "third_party/gcc-runtime/_divxc3.o": {
+          "bytes": 3632,
+          "sha256": "0c4e4cadd4fd6d569e2f6003d997d524d15139df19d03ac6eefc558d6ad198c6"
+        },
+        "third_party/gcc-runtime/_mulxc3.o": {
+          "bytes": 2488,
+          "sha256": "084aa72a66d9e111a6bc6b06479618f848c3680301f7b70e462b4c7e42d86404"
+        }
+      },
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "license_files": [
+        "third_party/licenses/libgcc-13-dev-copyright.txt",
+        "third_party/licenses/gcc-13-base-copyright.txt",
+        "third_party/licenses/GPL-2.txt",
+        "third_party/licenses/GPL-3.txt",
+        "third_party/licenses/LGPL-2.1.txt"
+      ],
+      "build_configuration": "Pre-extracted ELF x86_64 objects linked statically on target.result.os.tag == .linux only",
+      "supported_targets": [
+        "x86_64-linux-gnu"
+      ],
+      "portability_notes": "Architecture- and ABI-specific (x86_64 SysV AMD64 _Complex long double). Must be re-verified whenever upgrading Zig or targeting non-x86_64 Linux.",
+      "runtime_redistribution": "Include libgcc-13-dev-copyright.txt, gcc-13-base-copyright.txt, GPL-3.txt (and GPL-2.txt/LGPL-2.1.txt as carried from Ubuntu package). Linked Target Code compiled with Zig/LLVM (not based on GCC) falls under the Eligible Compilation Process definition of GCC Runtime Library Exception 3.1. Distributing the precompiled _divxc3.o/_mulxc3.o objects themselves in a public source repository should be reviewed against GPL-3.0 corresponding-source obligations before publication."
+    },
+    {
+      "name": "STIXTwoText-VF.ttf",
+      "version": "Version 2.13 b171",
+      "role": "Pinned serif/text font role (index 0)",
+      "upstream_url": "https://github.com/stipub/stixfonts/archive/744a22a4dd626cd14d75728aef34fc8ad7c85db0.zip",
+      "provenance_status": "BYTE_EXACT_MATCH",
+      "bytes": 418956,
+      "sha256": "7962b8b7811e6a896c9a91a0bccbb5241047770eb24d4997c5cb5fe21d5c0df2",
+      "license": "SIL OFL 1.1",
+      "license_file": "assets/fonts/OFL-STIX.txt",
+      "build_configuration": "Runtime asset; SHA-256 verified at load time in src/graphics/fonts.zig",
+      "supported_targets": [
+        "all"
+      ],
+      "runtime_redistribution": "Ship unmodified under fonts/ with OFL-STIX.txt",
+      "upstream_repo": "stipub/stixfonts",
+      "upstream_tag": "v2.13b171",
+      "upstream_commit": "744a22a4dd626cd14d75728aef34fc8ad7c85db0",
+      "upstream_archive_sha256": "7eac04ae4afb92f5720c4d560ecfecd79613c7a004bd90e3436bf9ca867d8c0f",
+      "upstream_member_path": "stixfonts-744a22a4dd626cd14d75728aef34fc8ad7c85db0/fonts/variable_ttf/STIXTwoText[wght].ttf"
+    },
+    {
+      "name": "IBMPlexSans-Regular.ttf",
+      "version": "Version 3.006",
+      "role": "Pinned sans-serif UI/label font role (index 1)",
+      "upstream_url": "https://github.com/IBM/plex/releases/download/%40ibm/plex-sans%401.3.6/ibm-plex-sans.zip",
+      "provenance_status": "BYTE_EXACT_MATCH",
+      "bytes": 207768,
+      "sha256": "b47ebd72b5ce53b60f909033ff84d6fc12358cc147e2981f8c321ad3f36246b6",
+      "license": "SIL OFL 1.1",
+      "license_file": "assets/fonts/OFL-IBM-Plex.txt",
+      "build_configuration": "Runtime asset; SHA-256 verified at load time in src/graphics/fonts.zig",
+      "supported_targets": [
+        "all"
+      ],
+      "runtime_redistribution": "Ship unmodified under fonts/ with OFL-IBM-Plex.txt",
+      "upstream_repo": "IBM/plex",
+      "upstream_tag": "@ibm/plex-sans@1.3.6",
+      "upstream_member_path": "ibm-plex-sans/fonts/complete/ttf/IBMPlexSans-Regular.ttf"
+    },
+    {
+      "name": "IBMPlexMono-Regular.ttf",
+      "version": "Version 2.005",
+      "role": "Pinned monospace/numeric font role (index 2)",
+      "upstream_url": "https://github.com/IBM/plex/releases/download/%40ibm/plex-mono%402.5.0/ibm-plex-mono.zip",
+      "provenance_status": "BYTE_EXACT_MATCH",
+      "bytes": 173052,
+      "sha256": "7c6fbddca4b700be918f5f6183d9bd4464fa427fe435f0b480d77fe2bb8c5a43",
+      "license": "SIL OFL 1.1",
+      "license_file": "assets/fonts/OFL-IBM-Plex.txt",
+      "build_configuration": "Runtime asset; SHA-256 verified at load time in src/graphics/fonts.zig",
+      "supported_targets": [
+        "all"
+      ],
+      "runtime_redistribution": "Ship unmodified under fonts/ with OFL-IBM-Plex.txt",
+      "upstream_repo": "IBM/plex",
+      "upstream_tag": "@ibm/plex-mono@2.5.0",
+      "upstream_member_path": "ibm-plex-mono/fonts/complete/ttf/IBMPlexMono-Regular.ttf"
+    },
+    {
+      "name": "STIXTwoMath-Regular.ttf",
+      "version": "Version 2.12 b168a",
+      "role": "Pinned OpenType MATH font role (index 3)",
+      "upstream_url": "https://raw.githubusercontent.com/stipub/stixfonts/8365f8a99dc24d7e34542f8d008678a0cd92adff/fonts/static_ttf/STIXTwoMath-Regular.ttf",
+      "provenance_status": "BYTE_EXACT_MATCH",
+      "sfnt_metadata": {
+        "head_fontRevision": 2.12,
+        "unique_id": "2.12 b168a;STIX;STIXTwoMath-Regular",
+        "copyright": "Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts)",
+        "vendor_url": "https://www.stixfonts.org",
+        "manufacturer": "Tiro Typeworks Ltd"
+      },
+      "bytes": 1517976,
+      "sha256": "562551b15b836e6e01d1b7350909baf3c8c8d83260c1190fbf4544333e6936de",
+      "license": "SIL OFL 1.1",
+      "license_file": "assets/fonts/OFL-STIX.txt",
+      "build_configuration": "Runtime asset; SHA-256 verified at load time in src/graphics/fonts.zig",
+      "supported_targets": [
+        "all"
+      ],
+      "runtime_redistribution": "Ship unmodified under fonts/ with OFL-STIX.txt",
+      "upstream_repo": "stipub/stixfonts",
+      "upstream_commit": "8365f8a99dc24d7e34542f8d008678a0cd92adff",
+      "upstream_member_path": "fonts/static_ttf/STIXTwoMath-Regular.ttf"
+    },
+    {
+      "name": "IBMPlexSansArabic-Regular.ttf",
+      "version": "Version 1.005",
+      "role": "Pinned Arabic glyph role (index 4; HarfBuzz contextual joining remains out of scope)",
+      "upstream_url": "https://github.com/IBM/plex/releases/download/%40ibm/plex-sans-arabic%401.1.0/ibm-plex-sans-arabic.zip",
+      "provenance_status": "BYTE_EXACT_MATCH",
+      "sfnt_metadata": {
+        "head_fontRevision": 1.005,
+        "unique_id": "1.005;IBM ;IBMPlexSansArabic",
+        "copyright": "Copyright 2019 IBM Corp. All rights reserved.",
+        "vendor_url": "http://www.boldmonday.com",
+        "designer_url": "http://www.ibm.com",
+        "manufacturer": "Bold Monday"
+      },
+      "bytes": 236708,
+      "sha256": "8e0f1046c736bf939d4939ee3ae0116acf61cbcd6592deae7656761627080981",
+      "license": "SIL OFL 1.1",
+      "license_file": "assets/fonts/OFL-IBM-Plex.txt",
+      "build_configuration": "Runtime asset; SHA-256 verified at load time in src/graphics/fonts.zig",
+      "supported_targets": [
+        "all"
+      ],
+      "runtime_redistribution": "Ship unmodified under fonts/ with OFL-IBM-Plex.txt",
+      "upstream_repo": "IBM/plex",
+      "upstream_tag": "@ibm/plex-sans-arabic@1.1.0",
+      "upstream_member_path": "ibm-plex-sans-arabic/fonts/complete/ttf/IBMPlexSansArabic-Regular.ttf"
+    }
+  ]
+}

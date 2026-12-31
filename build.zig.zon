@@ -1,0 +1,15 @@
+.{
+    .name = .fano_sci,
+    .version = "0.1.0-alpha",
+    .fingerprint = 0xc89c97d7dcdff26b,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "assets",
+        "third_party",
+        "README.md",
+    },
+}

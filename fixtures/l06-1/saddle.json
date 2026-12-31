@@ -1,0 +1,55 @@
+{
+  "kind": "ode",
+  "family": "saddle",
+  "title": "Hyperbolic linear saddle",
+  "formula": "dx/dt = x, dy/dt = -y",
+  "domain": {
+    "x_min": -2.4,
+    "x_max": 2.4,
+    "y_min": -2.4,
+    "y_max": 2.4
+  },
+  "integrator": "rk4",
+  "t_max": 6.0,
+  "dt": 0.02,
+  "seeds": [
+    [
+      0.2,
+      2.2
+    ],
+    [
+      -0.2,
+      2.2
+    ],
+    [
+      0.2,
+      -2.2
+    ],
+    [
+      -0.2,
+      -2.2
+    ],
+    [
+      0.6,
+      2.2
+    ],
+    [
+      -0.6,
+      2.2
+    ],
+    [
+      0.6,
+      -2.2
+    ],
+    [
+      -0.6,
+      -2.2
+    ]
+  ],
+  "atlas_seed": [
+    0.25,
+    2.0
+  ],
+  "nullclines": true,
+  "direction_field": true
+}
