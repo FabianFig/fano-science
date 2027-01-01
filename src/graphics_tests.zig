@@ -1526,6 +1526,18 @@ test "C01: scales inversion, semantic_meta schema, binding, duplicate keys, matr
     try std.testing.expectError(error.DuplicateKey, sm.parseAndValidate(std.testing.allocator, dup_json, null, null, null));
 }
 
+test "dense matrix cell size at 85 mm is too narrow for annotations with padding" {
+    // Geometry regression: verify cell size at 85mm width is too narrow for annotations.
+    const w: f64 = 85.0 * 72.0 / 25.4;
+    const margin: f64 = 18;
+    const lbl_w: f64 = 26.0;
+    const min_cell_padding: f64 = 4.0;
+    const max_side: f64 = w - 2 * margin - lbl_w - 4;
+    const cell_sz: f64 = max_side / 12.0;
+    try std.testing.expect(cell_sz < 16.0);
+    try std.testing.expect(cell_sz - min_cell_padding < 12.0);
+}
+
 test {
     _ = @import("matrix_tests.zig");
 }

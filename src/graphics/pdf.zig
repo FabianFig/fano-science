@@ -389,7 +389,7 @@ fn exportPdfInner(a: std.mem.Allocator, v: s.Value, fs: *const fonts.Fonts, meta
     try escapePdfString(pw, meta.subject);
     try pw.writeAll(" /Creator ");
     try escapePdfString(pw, meta.creator);
-    try pw.writeAll(" /Producer (fano-sci-pdf-0.1.0-alpha) >>\nendobj\n");
+    try pw.writeAll(" /Producer (fano-sci-pdf-0.2.0-alpha) >>\nendobj\n");
 
     // 5: Content stream (FlateDecode compressed, deterministic zlib level 6)
     const content_z = try flateCompress(a, content);

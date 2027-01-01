@@ -2,7 +2,7 @@
 
 Fano Science is a standalone native toolkit for matrix analysis, statistical inspection, and scientific figure generation written in Zig. It runs independently of Fano Terminal and exports PDF, SVG, and PNG figures from structured data.
 
-Current pre-release: [v0.1.0-alpha](https://github.com/FabianFig/fano-science/releases/tag/v0.1.0-alpha) (MIT License).
+Current pre-release: [v0.2.0-alpha](https://github.com/FabianFig/fano-science/releases/tag/v0.2.0-alpha) (MIT License).
 
 ![Undamped nonlinear pendulum phase portrait generated natively by Fano Science](gallery/pendulum-phase-paper180-color.png)
 
@@ -12,7 +12,7 @@ Current pre-release: [v0.1.0-alpha](https://github.com/FabianFig/fano-science/re
 
 ### Option A: Windows runtime bundle (`x86_64`)
 
-Download `fano-sci-0.1.0-alpha-x86_64-windows-runtime.zip` from the [v0.1.0-alpha release](https://github.com/FabianFig/fano-science/releases/tag/v0.1.0-alpha), verify its SHA-256 against `SHA256SUMS.txt`, and extract it to any directory. The packaged bundle includes `examples/` and `fonts/` adjacent to the executables:
+Download `fano-sci-0.2.0-alpha-x86_64-windows-runtime.zip` from the [v0.2.0-alpha release](https://github.com/FabianFig/fano-science/releases/tag/v0.2.0-alpha), verify its SHA-256 against `SHA256SUMS.txt`, and extract it to any directory. The packaged bundle includes `examples/` and `fonts/` adjacent to the executables.
 
 ```powershell
 # Check versions
@@ -30,7 +30,7 @@ Download `fano-sci-0.1.0-alpha-x86_64-windows-runtime.zip` from the [v0.1.0-alph
 
 ### Option B: Build from source (Windows or Linux `x86_64`)
 
-Linux `x86_64` (Ubuntu 24.04) is qualified and buildable from source. A precompiled Linux runtime archive is not currently distributed in `v0.1.0-alpha`. See [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md) for full build steps.
+Linux `x86_64` (Ubuntu 24.04) is qualified and buildable from source. A precompiled Linux runtime archive is not currently distributed in `v0.2.0-alpha`. See [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md) for full build steps.
 
 From a built source checkout:
 
@@ -76,9 +76,23 @@ summary = sci.analyze_matrix(matrix, eigen=True)
 print(summary.shape, summary.numerical_rank, summary.singular_values, summary.det_value)
 ```
 
+## CSV statistics
+
+```powershell
+.\fanosci.exe inspect .\examples\integrated.csv --delimiter comma --output-format json
+.\fanosci-figure.exe stats .\examples\integrated.csv --schema .\examples\integrated.schema.json `
+  --figure scatter --x temp_c --y flux_mw --group group --max-points 30 `
+  --title "Temperature and flux" --export out-scatter.svg
+```
+
+Use `--delimiter comma|semicolon|tab` to select the field separator. The optional
+schema supplies column kinds, measurement units and missing tokens. Scatter
+sampling changes marker selection only. See the [CLI reference](docs/CLI_REFERENCE.md)
+for the sampling and statistical rules.
+
 ## Dependencies and technical limitations
 
-Fano Science does not implement every numerical or rendering algorithm from scratch. It uses:
+Fano Science uses the following numerical and rendering dependencies.
 
 - **Eigen 5.0.1** (MPL-2.0, header-only, serial) for matrix decompositions and eigenanalysis.
 - **Blend2D 0.21.2** (Zlib, static non-JIT) for native vector/raster rendering.
@@ -88,7 +102,7 @@ Key limitations:
 
 - Supported platforms are `x86_64-windows-gnu` and `x86_64-linux-gnu` (Ubuntu 24.04). macOS and ARM64 are unsupported.
 - Matrices are bounded to 128x128 in IEEE 754 binary64 arithmetic. Determinant rounding is exact over the computed `FullPivLU` factors, not a symbolic exact determinant for arbitrarily ill-conditioned inputs.
-- Persistent computational sessions are excluded from `v0.1.0-alpha`.
+- Persistent computational sessions are excluded from `v0.2.0-alpha`.
 
 Exact compiler version requirements, C ABI layout details, allocation tracking notes, and numerical edge cases are documented in [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md), [docs/PUBLIC_API.md](docs/PUBLIC_API.md), and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 

@@ -4,7 +4,7 @@
 
 Fano Science is licensed under the MIT License (`Copyright (c) 2026 Fabian Figueroa`). See the root [LICENSE](../LICENSE) file for the full text. This matches the MIT licensing used by Fano Terminal (`fano`) and Fano Integration (`fano-integration`).
 
-First-party MIT licensing does not resolve third-party redistribution obligations. Linux GCC runtime object redistribution and direct upstream font download URLs remain open before public distribution.
+Linux builds reconstruct the pinned GCC runtime helpers locally. Precompiled Linux runtime binaries are outside this release.
 
 ## Third-party components
 
@@ -22,10 +22,10 @@ Machine-readable provenance, SHA-256 digests, build flags, and target scope are 
 
 ## GCC runtime objects on Linux `x86_64`
 
-`third_party/gcc-runtime/_divxc3.o` and `_mulxc3.o` are precompiled ELF objects from Ubuntu 24.04 `libgcc-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb` (SHA-256 `577669ab6c521d0b874575d0a680b716cbc8bbdcd03840551c61fe249a4b7b4c`), present since the initial repository commit.
+`third_party/gcc-runtime/_divxc3.o` and `_mulxc3.o` are precompiled ELF objects from Ubuntu 24.04 `libgcc-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb` (SHA-256 `577669ab6c521d0b874575d0a680b716cbc8bbdcd03840551c61fe249a4b7b4c`).
 
 - Linked executables and `libfano_sci.so`: legal review is required before declaring GCC Runtime Library Exception 3.1 eligibility conclusively, although Zig/LLVM is not based on GCC.
-- Standalone `.o` files in source archives or repository history: subject to GPL-3.0 corresponding-source review before public publication. Use `scripts/prepare_gcc_runtime.py` for offline verification and extraction.
+- Use `scripts/prepare_gcc_runtime.py` to reconstruct and verify the helper objects locally.
 
 ## Font provenance
 

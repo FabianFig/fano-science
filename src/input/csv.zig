@@ -61,7 +61,26 @@ fn charge(estimate: *usize, amount: usize, maximum: usize) !void {
     estimate.* += amount;
 }
 
+pub const Delimiter = enum {
+    comma,
+    semicolon,
+    tab,
+
+    pub fn byte(self: Delimiter) u8 {
+        return switch (self) {
+            .comma => ',',
+            .semicolon => ';',
+            .tab => '\t',
+        };
+    }
+};
+
 pub fn readTableFromBytes(backing: std.mem.Allocator, data: []const u8, limits: Limits) !Table {
+    return readTableFromBytesWithDelimiter(backing, data, limits, .comma);
+}
+
+pub fn readTableFromBytesWithDelimiter(backing: std.mem.Allocator, data: []const u8, limits: Limits, delimiter: Delimiter) !Table {
+    const delim = delimiter.byte();
     if (data.len > limits.input_bytes) return error.LimitInputBytes;
     const text = if (std.mem.startsWith(u8, data, "\xef\xbb\xbf")) data[3..] else data;
     if (!std.unicode.utf8ValidateSlice(text)) return error.InvalidUtf8;
@@ -108,7 +127,7 @@ pub fn readTableFromBytes(backing: std.mem.Allocator, data: []const u8, limits: 
                     }
                 }
             } else {
-                if (c == ',' or c == '\r' or c == '\n') break;
+                if (c == delim or c == '\r' or c == '\n') break;
                 if (c == '"') return error.InvalidCsv;
             }
             if ((c & 0xc0) != 0x80) {
@@ -120,7 +139,7 @@ pub fn readTableFromBytes(backing: std.mem.Allocator, data: []const u8, limits: 
             i += 1;
         }
         if (!closed) return error.InvalidCsv;
-        if (i < text.len and text[i] != ',' and text[i] != '\r' and text[i] != '\n') return error.InvalidCsv;
+        if (i < text.len and text[i] != delim and text[i] != '\r' and text[i] != '\n') return error.InvalidCsv;
         const token = try a.dupe(u8, field.items);
         if (header) {
             if (blankHeader(token)) return error.InvalidHeader;
@@ -130,7 +149,7 @@ pub fn readTableFromBytes(backing: std.mem.Allocator, data: []const u8, limits: 
             try names.append(a, token);
         } else try tokens.append(a, token);
         col += 1;
-        if (i < text.len and text[i] == ',') {
+        if (i < text.len and text[i] == delim) {
             i += 1;
             // A trailing comma creates an empty final field, including at EOF.
             if (i == text.len or text[i] == '\r' or text[i] == '\n') {

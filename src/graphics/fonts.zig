@@ -173,7 +173,10 @@ pub const Fonts = struct {
         const pi = try b.path(id, vs, .{ .fill = color }, null);
         const r: s.Rect = .{ .x = base.x + m.x0, .y = base.y + m.y0, .w = @max(0, m.x1 - m.x0), .h = @max(0, m.y1 - m.y0) };
         try s.validRect(r);
-        if (r.x < 0 or r.y < 0 or r.x + r.w > b.width or r.y + r.h > b.height) return error.LabelOutsideCanvas;
+        if (r.x < 0 or r.y < 0 or r.x + r.w > b.width or r.y + r.h > b.height) {
+            std.debug.print("LabelOutsideCanvas id={s} text=\"{s}\" size={d:.2} rect=({d:.2},{d:.2},{d:.2},{d:.2}) canvas=({d:.2},{d:.2})\n", .{ id, text, size, r.x, r.y, r.w, r.h, b.width, b.height });
+            return error.LabelOutsideCanvas;
+        }
         const a = b.allocator();
         try b.charge(text.len + @sizeOf(s.Text));
         try b.texts.append(a, .{ .id = try a.dupe(u8, id), .value = try a.dupe(u8, text), .font = font, .size = size, .baseline = base, .bounds = r, .path_index = pi });

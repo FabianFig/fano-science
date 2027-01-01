@@ -1,0 +1,28 @@
+{
+  "schema_version": "draft-1",
+  "columns": {
+    "group": {
+      "type": "string"
+    },
+    "temp_c": {
+      "type": "float64",
+      "unit": "degC"
+    },
+    "flux_mw": {
+      "type": "float64",
+      "unit": "mW"
+    },
+    "decay_ms": {
+      "type": "float64",
+      "unit": "ms"
+    },
+    "pressure_kpa": {
+      "type": "float64",
+      "unit": "kPa"
+    },
+    "residual_mv": {
+      "type": "float64",
+      "unit": "mV"
+    }
+  }
+}

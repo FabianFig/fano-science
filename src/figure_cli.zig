@@ -7,6 +7,7 @@ const science = @import("matrix_science.zig");
 const backend = @import("matrix_backend.zig");
 const io_util = @import("io_util.zig");
 const csv = @import("input/csv.zig");
+const schema = @import("input/schema.zig");
 const codec = @import("matrix_json.zig");
 const figure = @import("graphics/figure.zig");
 const layout = @import("graphics/layout.zig");
@@ -42,7 +43,7 @@ const usage = "Usage: fanosci-figure matrix INPUT|- --figure transformation|typo
     "       fanosci-figure delete --inline kitty (--image-id N [--placement-id M] | --all) [--hide-only] [--quiet 0|1|2]\n" ++
     "       fanosci-figure --help | -h | --version\n" ++
     "  [--input-format json|csv] [--eigen [--symmetric]] [--rank-tol ABS]\n" ++
-    "  [--x COL] [--y COL] [--group COL] [--scale linear|log10|symlog] [--linthresh VAL] [--no-ols]\n" ++
+    "  [--x COL] [--y COL] [--group COL] [--schema PATH] [--delimiter comma|semicolon|tab] [--max-points N] [--scale linear|log10|symlog] [--linthresh VAL] [--no-ols]\n" ++
     "  [--up-to-step N] [--max-records N] [--ema ALPHA] [--y-scale linear|log10|symlog]\n" ++
     "  [--composition publication|engraving|terminal|narrow] [--width-mm 85|180]\n" ++
     "  [--image-width-px 240..4096] [--background light|dark|transparent]\n" ++
@@ -407,6 +408,9 @@ fn run(init: std.process.Init) !void {
     var repeat: usize = 1;
     var svg_text: exporter.SvgTextMode = .hybrid;
     var title: []const u8 = "Linear transformation";
+    var title_set = false;
+    var csv_delimiter: csv.Delimiter = .comma;
+    var stats_schema_path: ?[]const u8 = null;
     var seen = std.StringHashMap(void).init(a);
     defer seen.deinit();
     while (args.next()) |arg| {
@@ -537,6 +541,17 @@ fn run(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, arg, "--group")) {
             if (!is_stats_cmd) return error.Usage;
             sview.group_col = val;
+        } else if (std.mem.eql(u8, arg, "--schema")) {
+            if (!is_stats_cmd) return error.Usage;
+            stats_schema_path = val;
+        } else if (std.mem.eql(u8, arg, "--delimiter")) {
+            if (!is_stats_cmd) return error.Usage;
+            csv_delimiter = std.meta.stringToEnum(csv.Delimiter, val) orelse return error.Usage;
+        } else if (std.mem.eql(u8, arg, "--max-points")) {
+            if (!is_stats_cmd) return error.Usage;
+            const mp = std.fmt.parseInt(usize, val, 10) catch return error.Usage;
+            if (mp == 0) return error.Usage;
+            sview.max_points = mp;
         } else if (std.mem.eql(u8, arg, "--scale")) {
             if (!is_stats_cmd) return error.Usage;
             sview.scale = std.meta.stringToEnum(cmap.ScaleKind, val) orelse return error.Usage;
@@ -549,6 +564,7 @@ fn run(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, arg, "--export")) output = val else if (std.mem.eql(u8, arg, "--scene")) scene_path = val else if (std.mem.eql(u8, arg, "--receipt")) receipt_path = val else if (std.mem.eql(u8, arg, "--semantic-meta")) semantic_meta_path = val else if (std.mem.eql(u8, arg, "--font-dir")) font_dir = val else if (std.mem.eql(u8, arg, "--title")) {
             if (val.len > 256) return error.LimitText;
             title = val;
+            title_set = true;
         } else if (std.mem.eql(u8, arg, "--rank-tol")) {
             if (!is_matrix) return error.Usage;
             opts.rank_tol = std.fmt.parseFloat(f64, val) catch return error.Usage;
@@ -1002,14 +1018,26 @@ fn run(init: std.process.Init) !void {
         sview.width_mm = view.width_mm;
         sview.pixels = view.pixels;
         sview.policy = view.policy;
+        sview.title = if (title_set) title else null;
         const fig_kind = stats_fig orelse return error.Usage;
+        if (sview.max_points != null and fig_kind != .scatter) return error.Usage;
         const csv_bytes = if (std.mem.eql(u8, path, "-")) try csv.readInputBytes(a, init.io, std.Io.File.stdin(), 32 * 1024 * 1024) else try io_util.readLocal(a, init.io, path, 32 * 1024 * 1024);
         defer a.free(csv_bytes);
         const t_read = now(init.io);
-        var table = try csv.readTableFromBytes(a, csv_bytes, .{});
+        var supplied_schema: schema.Schema = .{};
+        defer supplied_schema.deinit();
+        if (stats_schema_path) |sp| {
+            const sbytes = io_util.readLocal(a, init.io, sp, (csv.Limits{}).metadata_bytes) catch |err| {
+                if (err == error.LimitInputBytes) return error.LimitMetadataBytes;
+                return err;
+            };
+            defer a.free(sbytes);
+            supplied_schema = try schema.parse(a, sbytes, .{});
+        }
+        var table = try csv.readTableFromBytesWithDelimiter(a, csv_bytes, .{}, csv_delimiter);
         defer table.deinit();
         const t_parse = now(init.io);
-        var analysis = try stats_sci.analyze(a, table, sview.group_col);
+        var analysis = try stats_sci.analyzeWithSchema(a, table, sview.group_col, supplied_schema);
         defer analysis.deinit();
         const t_stats = now(init.io);
         var res = switch (fig_kind) {
@@ -1020,6 +1048,7 @@ fn run(init: std.process.Init) !void {
         defer res.deinit();
         const t_layout = now(init.io);
         const scene = res.builder.value(if (inline_proto != null or is_png) @as(f64, @floatFromInt(view.pixels)) / res.builder.width else null);
+        const figure_title = if (scene.text.len > 0) scene.text[0].value else title;
         var times: [100]i96 = undefined;
         var render_times: [100]exporter.Timings = undefined;
         var exported: ?[]u8 = null;
@@ -1031,16 +1060,16 @@ fn run(init: std.process.Init) !void {
             exported = if (inline_proto != null or is_png)
                 try exporter.pngTimed(a, scene, view.pixels, 64 * 1024 * 1024, init.io, &render_times[i])
             else if (is_pdf)
-                try pdf.exportPdf(a, scene, &fs, .{ .title = title, .subject = "Fano Science statistical figure" }, 64 * 1024 * 1024)
+                try pdf.exportPdf(a, scene, &fs, .{ .title = figure_title, .subject = "Fano Science statistical figure" }, 64 * 1024 * 1024)
             else
-                try exporter.svgModeFonts(a, scene, &fs, title, 32 * 1024 * 1024, svg_text);
+                try exporter.svgModeFonts(a, scene, &fs, figure_title, 32 * 1024 * 1024, svg_text);
             times[i] = now(init.io) - t0;
             if (!is_png and inline_proto == null) render_times[i] = .{};
         }
         const t_exp = now(init.io);
         const screen = view.composition == .terminal or view.composition == .narrow;
         const config_provenance = .{ .composition = view.composition, .figure = @tagName(fig_kind), .scale = @tagName(sview.scale), .width_mm = if (screen) @as(?f64, null) else view.width_mm, .pixels = if (inline_proto != null or is_png) @as(?usize, view.pixels) else null, .policy = view.policy, .svg_text = @tagName(svg_text) };
-        const provenance = .{ .title = title, .input_sha256 = analysis.source_sha256, .renderer = "Blend2D 0.21.2 static pipelines; serial; no JIT; native PDF 1.7", .fonts = fonts.names, .font_sha256 = fonts.hashes, .configuration = config_provenance };
+        const provenance = .{ .title = figure_title, .input_sha256 = analysis.source_sha256, .renderer = "Blend2D 0.21.2 static pipelines; serial; no JIT; native PDF 1.7", .fonts = fonts.names, .font_sha256 = fonts.hashes, .configuration = config_provenance };
         const scene_bytes = if (scene_path != null) try codec.encode(a, .{ .figure = @tagName(fig_kind), .scientific = analysis.inspection.value, .corr_pearson = analysis.corr_pearson, .corr_status = analysis.corr_status, .corr_paired = analysis.corr_paired, .panels = res.panels, .scene = scene, .provenance = provenance }, 64 * 1024 * 1024) else null;
         defer if (scene_bytes) |e| a.free(e);
         if (inline_proto) |ip| {
@@ -1055,7 +1084,7 @@ fn run(init: std.process.Init) !void {
             if (receipt_path) |rp| try writeReceipt(init.io, a, rp, command, path, output, exported.?, ip, inline_sizing.cursor_mode);
             return;
         }
-        const summary = try codec.encode(a, .{ .status = "complete", .figure = @tagName(fig_kind), .rows = analysis.table_rows, .numeric_columns = analysis.numeric.len, .output = out, .bytes = exported.?.len, .width_pt = scene.width_pt, .height_pt = scene.height_pt, .provenance = provenance }, 64 * 1024 * 1024);
+        const summary = try codec.encode(a, .{ .status = "complete", .figure = @tagName(fig_kind), .rows = analysis.table_rows, .numeric_columns = analysis.numeric.len, .scatter_sampling = res.scatter_meta, .output = out, .bytes = exported.?.len, .width_pt = scene.width_pt, .height_pt = scene.height_pt, .provenance = provenance }, 64 * 1024 * 1024);
         defer a.free(summary);
         try writeOutputs(init.io, out, exported.?, scene_path, scene_bytes);
         if (receipt_path) |rp| try writeReceipt(init.io, a, rp, command, path, output, exported.?, null, .legacy);

@@ -8,7 +8,7 @@ const render = @import("render.zig");
 const metrics = @import("metrics.zig");
 const build_options = @import("build_options");
 const io_util = @import("io_util.zig");
-const usage = "Usage: fanosci inspect INPUT|- [--schema PATH] [--output-format text|json]\n" ++
+const usage = "Usage: fanosci inspect INPUT|- [--schema PATH] [--delimiter comma|semicolon|tab] [--output-format text|json]\n" ++
     "       [--row N] [--render ascii|unicode|none] [--detail] [--width 1..240]\n" ++
     "       [--histogram-style braille|block] [--profile]\n" ++
     "       fanosci matrix INPUT|- [--input-format json|csv] [--output-format text|json]\n" ++
@@ -90,6 +90,7 @@ fn run(init: std.process.Init) !void {
     var profile = false;
     var options: render.Options = .{};
     var metadata_path: ?[]const u8 = null;
+    var delimiter: csv.Delimiter = .comma;
     var row: ?usize = null;
     var seen = std.StringHashMap(void).init(a);
     defer seen.deinit();
@@ -119,6 +120,9 @@ fn run(init: std.process.Init) !void {
             if (std.mem.eql(u8, style, "block")) options.block = true else if (!std.mem.eql(u8, style, "braille")) return error.Usage;
         } else if (std.mem.eql(u8, option, "--input-format")) {
             if (!std.mem.eql(u8, args.next() orelse return error.Usage, "csv")) return error.Usage;
+        } else if (std.mem.eql(u8, option, "--delimiter")) {
+            const dval = args.next() orelse return error.Usage;
+            delimiter = std.meta.stringToEnum(csv.Delimiter, dval) orelse return error.Usage;
         } else if (std.mem.eql(u8, option, "--detail")) options.detail = true else if (std.mem.eql(u8, option, "--profile")) profile = true else return error.Usage;
     }
     if ((output_json and (render_seen or options.detail)) or (style_seen and !options.unicode)) return error.Usage;
@@ -139,7 +143,7 @@ fn run(init: std.process.Init) !void {
     const data = if (std.mem.eql(u8, input, "-")) try csv.readInputBytes(a, init.io, std.Io.File.stdin(), limits.input_bytes) else try readLocal(a, init.io, input, limits.input_bytes);
     defer a.free(data);
     const input_done = now(init.io);
-    var table = try csv.readTableFromBytes(a, data, limits);
+    var table = try csv.readTableFromBytesWithDelimiter(a, data, limits, delimiter);
     defer table.deinit();
     const parse_done = now(init.io);
     var inspection = try stats.inspectWithSchema(a, table, row, limits, supplied);

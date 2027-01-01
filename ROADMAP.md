@@ -1,8 +1,8 @@
 # Fano Science Roadmap
 
-This roadmap distinguishes what is available today in `v0.1.0-alpha` from planned future work. No release dates are promised, and Fano Science remains usable independently of Fano Terminal.
+This roadmap distinguishes what is available today in `v0.2.0-alpha` from planned future work. No release dates are promised, and Fano Science remains usable independently of Fano Terminal.
 
-## Available in v0.1.0-alpha
+## Available in v0.2.0-alpha
 
 - Standalone `fanosci` and `fanosci-figure` CLIs for `x86_64` Windows (runtime bundle available) and `x86_64` Linux (Ubuntu 24.04, build from source).
 - Matrix analysis (SVD, numerical rank, condition estimates, trace, determinant, optional eigenanalysis) via serial Eigen 5.0.1 wrapped in Zig.

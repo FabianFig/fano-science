@@ -29,6 +29,8 @@ pub const Options = struct {
     col_x: ?[]const u8 = null,
     col_y: ?[]const u8 = null,
     group_col: ?[]const u8 = null,
+    title: ?[]const u8 = null,
+    max_points: ?usize = null,
     ols: bool = true,
 };
 
@@ -41,16 +43,35 @@ pub const PanelRecord = struct {
     y_domain: ?[2]f64 = null,
 };
 
+pub const ScatterSamplingMeta = struct {
+    total_rows: usize,
+    valid_paired: usize,
+    scale_eligible: usize,
+    rendered_points: usize,
+    max_points: ?usize,
+    sampling_method: []const u8,
+    group_counts_before: []const usize = &.{},
+    group_counts_after: []const usize = &.{},
+};
+
 pub const Resolved = struct {
     builder: s.Builder,
     panels: []const PanelRecord,
     composition: Composition,
     figure: []const u8,
+    scatter_meta: ?ScatterSamplingMeta = null,
     pub fn deinit(r: *Resolved) void {
         r.builder.deinit();
         r.* = undefined;
     }
 };
+
+fn axisLabelWithUnit(a: std.mem.Allocator, name: []const u8, unit: []const u8) ![]const u8 {
+    if (unit.len > 0 and !std.mem.eql(u8, unit, "unknown")) {
+        return std.fmt.allocPrint(a, "{s} ({s})", .{ name, unit });
+    }
+    return name;
+}
 
 fn displayMinus(a: std.mem.Allocator, text: []const u8) ![]const u8 {
     var count: usize = 0;
@@ -329,7 +350,8 @@ pub fn resolveDistribution(a: std.mem.Allocator, fs: *const fonts.Fonts, data: s
     var panels: std.ArrayList(PanelRecord) = .empty;
 
     var y: f64 = margin + head_sz;
-    _ = try drawText(fs, b, p, "heading", try std.fmt.allocPrint(z, "Distribution: {s}", .{col.name}), margin, y, 0, head_sz, .ink);
+    const heading_text = o.title orelse try std.fmt.allocPrint(z, "Distribution: {s}", .{col.name});
+    _ = try drawText(fs, b, p, "heading", heading_text, margin, y, 0, head_sz, .ink);
     y += body_sz * 1.45;
     const sub = try std.fmt.allocPrint(z, "n = {d} valid · {d} missing · {d} total rows · {s} scale", .{ f.n_valid, f.n_missing, f.n_total, @tagName(o.scale) });
     _ = try drawText(fs, b, p, "subtitle", sub, margin, y, 1, body_sz, .muted);
@@ -383,7 +405,8 @@ pub fn resolveDistribution(a: std.mem.Allocator, fs: *const fonts.Fonts, data: s
         // Histogram panel
         const peak = @max(@as(usize, 1), h_peak);
         const ysc_h: scales.ContinuousScale = .{ .kind = .linear, .domain_min = 0, .domain_max = @as(f64, @floatFromInt(peak)) * 1.12, .range_min = hist_rect.y + hist_rect.h, .range_max = hist_rect.y };
-        try drawAxes(fs, b, p, hist_rect, xsc, ysc_h, col.name, "count (empirical)", tick_sz, if (narrow) 4 else 5, 4);
+        const x_dist_lbl = try axisLabelWithUnit(z, col.name, col.unit);
+        try drawAxes(fs, b, p, hist_rect, xsc, ysc_h, x_dist_lbl, "count (empirical)", tick_sz, if (narrow) 4 else 5, 4);
         try panels.append(z, .{ .id = "histogram", .rect = hist_rect, .x_scale = eff_scale, .y_scale = .linear, .x_domain = .{ dom_lo, dom_hi }, .y_domain = .{ 0, @as(f64, @floatFromInt(peak)) * 1.12 } });
 
         const bar_fill = if (p.treatment == .mono) color.Rgba{ .r = 0.72, .g = 0.72, .b = 0.72, .a = 1.0 } else if (p.dark()) color.Rgba{ .r = 0.30, .g = 0.56, .b = 0.70, .a = 0.85 } else color.Rgba{ .r = 0.24, .g = 0.48, .b = 0.62, .a = 0.80 };
@@ -419,7 +442,7 @@ pub fn resolveDistribution(a: std.mem.Allocator, fs: *const fonts.Fonts, data: s
             .{ .x = hist_rect.x + hist_rect.w + 38, .y = y, .w = hist_rect.w, .h = hist_h };
         const xsc_e: scales.ContinuousScale = .{ .kind = eff_scale, .domain_min = dom_lo, .domain_max = dom_hi, .range_min = ecdf_rect.x, .range_max = ecdf_rect.x + ecdf_rect.w, .linthresh = o.linthresh };
         const ysc_e: scales.ContinuousScale = .{ .kind = .linear, .domain_min = 0, .domain_max = 1.0, .range_min = ecdf_rect.y + ecdf_rect.h, .range_max = ecdf_rect.y };
-        try drawAxes(fs, b, p, ecdf_rect, xsc_e, ysc_e, col.name, "ECDF F(x)", tick_sz, if (narrow) 4 else 5, 4);
+        try drawAxes(fs, b, p, ecdf_rect, xsc_e, ysc_e, x_dist_lbl, "ECDF F(x)", tick_sz, if (narrow) 4 else 5, 4);
         try panels.append(z, .{ .id = "ecdf", .rect = ecdf_rect, .x_scale = eff_scale, .y_scale = .linear, .x_domain = .{ dom_lo, dom_hi }, .y_domain = .{ 0, 1 } });
 
         var ecdf_pts: std.ArrayList(s.Point) = .empty;
@@ -525,9 +548,10 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
     var panels: std.ArrayList(PanelRecord) = .empty;
 
     var y: f64 = margin + head_sz;
-    _ = try drawText(fs, b, p, "heading", try std.fmt.allocPrint(z, "{s} vs {s}", .{ yc.name, xc.name }), margin, y, 0, head_sz, .ink);
+    const heading_text = o.title orelse try std.fmt.allocPrint(z, "{s} vs {s}", .{ yc.name, xc.name });
+    _ = try drawText(fs, b, p, "heading", heading_text, margin, y, 0, head_sz, .ink);
     y += body_sz * 1.45;
-    _ = try drawText(fs, b, p, "subtitle", try std.fmt.allocPrint(z, "n_paired = {d} · {d} missing pair · status: {s}", .{ ps.n_paired, ps.n_missing_pair, ps.status }), margin, y, 1, body_sz, .muted);
+    const sub_y = y;
     y += 8;
     try b.line("header rule", .{ .x = margin, .y = y }, .{ .x = w - margin, .y = y }, .{ .stroke = p.get(.reference), .width = 0.55 }, null);
     y += 18;
@@ -538,6 +562,16 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
     const rect: s.Rect = .{ .x = margin + left_pad, .y = y, .w = plot_w, .h = plot_h };
 
     if (ps.n_paired == 0) {
+        out.scatter_meta = .{
+            .total_rows = data.table_rows,
+            .valid_paired = 0,
+            .scale_eligible = 0,
+            .rendered_points = 0,
+            .max_points = o.max_points,
+            .sampling_method = "none",
+        };
+        const sub_text = try std.fmt.allocPrint(z, "n_paired = 0 · {d} missing pair · status: {s}", .{ ps.n_missing_pair, ps.status });
+        _ = try drawText(fs, b, p, "subtitle", sub_text, margin, sub_y, 1, body_sz, .muted);
         try wrapText(fs, b, p, "No valid paired observations to plot.", rect.x, &y, plot_w, body_sz + 0.5, .ink);
     } else {
         var min_x: f64 = std.math.inf(f64);
@@ -559,7 +593,9 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
         const xsc: scales.ContinuousScale = .{ .kind = eff_scale, .domain_min = if (eff_scale == .log10) min_x * 0.85 else dx.lo, .domain_max = if (eff_scale == .log10) max_x * 1.15 else dx.hi, .range_min = rect.x, .range_max = rect.x + rect.w, .linthresh = o.linthresh };
         const ysc: scales.ContinuousScale = .{ .kind = eff_scale, .domain_min = if (eff_scale == .log10) min_y * 0.85 else dy.lo, .domain_max = if (eff_scale == .log10) max_y * 1.15 else dy.hi, .range_min = rect.y + rect.h, .range_max = rect.y, .linthresh = o.linthresh };
 
-        try drawAxes(fs, b, p, rect, xsc, ysc, xc.name, yc.name, tick_sz, if (narrow) 4 else 6, if (narrow) 4 else 5);
+        const x_lbl = try axisLabelWithUnit(z, xc.name, xc.unit);
+        const y_lbl = try axisLabelWithUnit(z, yc.name, yc.unit);
+        try drawAxes(fs, b, p, rect, xsc, ysc, x_lbl, y_lbl, tick_sz, if (narrow) 4 else 6, if (narrow) 4 else 5);
         try panels.append(z, .{ .id = "scatter", .rect = rect, .x_scale = eff_scale, .y_scale = eff_scale, .x_domain = .{ xsc.domain_min, xsc.domain_max }, .y_domain = .{ ysc.domain_min, ysc.domain_max } });
 
         // OLS reference line (linear scale only)
@@ -573,20 +609,114 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
             };
         }
 
-        // Raw data points with redundant colour + marker shape per group
+        // Collect scale-eligible valid paired row indices so log10 exclusions never skew rendered counts.
+        var eligible: std.ArrayList(usize) = .empty;
         for (xc.values, yc.values, 0..) |ovx, ovy, ri| {
             if (ovx) |vx| if (ovy) |vy| {
-                const px = xsc.map(vx) orelse continue;
-                const py = ysc.map(vy) orelse continue;
-                const gi = if (data.group) |g| (g.row_group[ri] orelse 0) else 0;
-                const col_pt = if (data.group != null) cmap.categoricalColor(gi, p.treatment) else p.get(.image);
-                try drawMarker(b, "scatter point", .{ .x = px, .y = py }, gi, if (narrow) 2.2 else 2.6, col_pt, rect);
-                // Marginal rugs on 180 mm / wide terminal plates
-                if (!narrow) {
-                    try b.line("x rug", .{ .x = px, .y = rect.y + rect.h }, .{ .x = px, .y = rect.y + rect.h - 3.0 }, .{ .stroke = col_pt, .width = 0.4 }, rect);
-                    try b.line("y rug", .{ .x = rect.x, .y = py }, .{ .x = rect.x + 3.0, .y = py }, .{ .stroke = col_pt, .width = 0.4 }, rect);
-                }
+                if (xsc.map(vx) != null and ysc.map(vy) != null) try eligible.append(z, ri);
             };
+        }
+        const n_elig = eligible.items.len;
+        const cap_n = if (o.max_points) |mp| @min(mp, n_elig) else n_elig;
+        const has_grp = data.group != null;
+        const n_groups: usize = if (data.group) |g| g.labels.len + 1 else 1;
+        var buckets = try z.alloc(std.ArrayList(usize), n_groups);
+        for (buckets) |*bk| bk.* = .empty;
+        var counts_before = try z.alloc(usize, n_groups);
+        var counts_after = try z.alloc(usize, n_groups);
+        @memset(counts_before, 0);
+        @memset(counts_after, 0);
+        for (eligible.items) |ri| {
+            const gi: usize = if (data.group) |g| (g.row_group[ri] orelse g.labels.len) else 0;
+            try buckets[gi].append(z, ri);
+            counts_before[gi] += 1;
+        }
+        var selected: std.ArrayList(usize) = .empty;
+        const sampling_method: []const u8 = if (n_elig == 0) "none" else if (cap_n < n_elig) "deterministic_stratified_golden" else "all_eligible";
+        if (cap_n >= n_elig) {
+            try selected.appendSlice(z, eligible.items);
+            @memcpy(counts_after, counts_before);
+        } else {
+            var quotas = try z.alloc(usize, n_groups);
+            @memset(quotas, 0);
+            var remaining: usize = cap_n;
+            for (buckets, 0..) |bk, gi| {
+                if (bk.items.len > 0 and remaining > 0) {
+                    quotas[gi] = 1;
+                    remaining -= 1;
+                }
+            }
+            if (remaining > 0) {
+                var extra_total: usize = 0;
+                for (buckets, 0..) |bk, gi| extra_total += bk.items.len - quotas[gi];
+                if (extra_total > 0) {
+                    var rem_assign = remaining;
+                    for (buckets, 0..) |bk, gi| {
+                        const avail = bk.items.len - quotas[gi];
+                        if (avail == 0) continue;
+                        const take = @min(avail, (avail * remaining) / extra_total);
+                        quotas[gi] += take;
+                        rem_assign -= take;
+                    }
+                    var gi: usize = 0;
+                    while (rem_assign > 0) : (gi = (gi + 1) % n_groups) {
+                        if (quotas[gi] < buckets[gi].items.len) {
+                            quotas[gi] += 1;
+                            rem_assign -= 1;
+                        }
+                    }
+                }
+            }
+            // Low-discrepancy golden-ratio fractional rank order per group avoids periodic-order bias.
+            for (buckets, 0..) |bk, gi| {
+                const q = quotas[gi];
+                if (q == 0) continue;
+                const blen = bk.items.len;
+                const order = try z.alloc(usize, blen);
+                for (0..blen) |i| order[i] = i;
+                std.mem.sort(usize, order, {}, struct {
+                    fn less(_: void, lhs: usize, rhs: usize) bool {
+                        const fl = @mod(@as(f64, @floatFromInt(lhs + 1)) * 0.6180339887498949, 1.0);
+                        const fr = @mod(@as(f64, @floatFromInt(rhs + 1)) * 0.6180339887498949, 1.0);
+                        return fl < fr;
+                    }
+                }.less);
+                for (0..q) |k| try selected.append(z, bk.items[order[k]]);
+                counts_after[gi] = q;
+            }
+        }
+        out.scatter_meta = .{
+            .total_rows = data.table_rows,
+            .valid_paired = ps.n_paired,
+            .scale_eligible = n_elig,
+            .rendered_points = selected.items.len,
+            .max_points = o.max_points,
+            .sampling_method = sampling_method,
+            .group_counts_before = counts_before,
+            .group_counts_after = counts_after,
+        };
+        const sub_text = if (selected.items.len < n_elig)
+            try std.fmt.allocPrint(z, "n_paired = {d} ({d}/{d} scale-eligible shown) · {d} missing pair · status: {s}", .{ ps.n_paired, selected.items.len, n_elig, ps.n_missing_pair, ps.status })
+        else if (n_elig < ps.n_paired)
+            try std.fmt.allocPrint(z, "n_paired = {d} ({d} scale-eligible) · {d} missing pair · status: {s}", .{ ps.n_paired, n_elig, ps.n_missing_pair, ps.status })
+        else
+            try std.fmt.allocPrint(z, "n_paired = {d} · {d} missing pair · status: {s}", .{ ps.n_paired, ps.n_missing_pair, ps.status });
+        _ = try drawText(fs, b, p, "subtitle", sub_text, margin, sub_y, 1, body_sz, .muted);
+        const show_rugs = !narrow and n_elig <= 120;
+        for (selected.items) |ri| {
+            const vx = xc.values[ri].?;
+            const vy = yc.values[ri].?;
+            const px = xsc.map(vx).?;
+            const py = ysc.map(vy).?;
+            const is_missing_grp = has_grp and data.group.?.row_group[ri] == null;
+            const gi = if (has_grp and !is_missing_grp) data.group.?.row_group[ri].? else 0;
+            const col_pt = if (is_missing_grp) p.get(.muted) else if (has_grp) cmap.categoricalColor(gi, p.treatment) else p.get(.image);
+            const marker_shape: usize = if (is_missing_grp) 5 else gi;
+            try drawMarker(b, "scatter point", .{ .x = px, .y = py }, marker_shape, if (narrow) 2.2 else 2.6, col_pt, rect);
+            if (show_rugs) {
+                try b.line("x rug", .{ .x = px, .y = rect.y + rect.h }, .{ .x = px, .y = rect.y + rect.h - 3.0 }, .{ .stroke = col_pt, .width = 0.4 }, rect);
+                try b.line("y rug", .{ .x = rect.x, .y = py }, .{ .x = rect.x + 3.0, .y = py }, .{ .stroke = col_pt, .width = 0.4 }, rect);
+            }
         }
         y = rect.y + rect.h + 28;
     }
@@ -622,8 +752,19 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
             _ = try drawText(fs, b, p, "legend label", lbl, rx + 13, ry, 1, body_sz - 0.3, .ink);
             ry += row_h * 0.92;
         }
+        const sampling = out.scatter_meta.?;
+        if (sampling.group_counts_before.len != 0 and sampling.group_counts_before[g.labels.len] != 0) {
+            const label = if (g.omitted_groups == 0) "Missing group" else "Missing or unlisted group";
+            try drawMarker(b, "legend mark", .{ .x = rx + 5, .y = ry - body_sz * 0.3 }, 5, 2.7, p.get(.muted), null);
+            _ = try drawText(fs, b, p, "legend label", label, rx + 13, ry, 1, body_sz - 0.3, .ink);
+            ry += row_h * 0.92;
+        }
     }
-    try wrapText(fs, b, p, "Dashed line: OLS reference fit (linear scale). Full precision in scene JSON.", rx, &ry, rw, body_sz - 0.6, .muted);
+    const fit_note = if (o.ols and o.scale == .linear and ps.ols_slope != null)
+        "Dashed line: OLS reference fit. Statistics use all valid pairs."
+    else
+        "Statistics use all valid pairs.";
+    try wrapText(fs, b, p, fit_note, rx, &ry, rw, body_sz - 0.6, .muted);
     out.panels = panels.items;
     b.height = @max(y, ry) + margin;
     if (b.height > 1500) return error.LimitCanvas;
@@ -648,7 +789,8 @@ pub fn resolveAtlas(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_sc
 
     const m = data.numeric.len;
     var y: f64 = margin + head_sz;
-    _ = try drawText(fs, b, p, "heading", "Correlation & missingness atlas", margin, y, 0, head_sz, .ink);
+    const heading_text = o.title orelse "Correlation & missingness atlas";
+    _ = try drawText(fs, b, p, "heading", heading_text, margin, y, 0, head_sz, .ink);
     y += body_sz * 1.45;
     _ = try drawText(fs, b, p, "subtitle", try std.fmt.allocPrint(z, "{d} rows · {d} numeric columns · diverging OKLab scale (r in [−1, +1])", .{ data.table_rows, m }), margin, y, 1, body_sz, .muted);
     y += 8;
@@ -662,24 +804,73 @@ pub fn resolveAtlas(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_sc
     }
 
     const cm: cmap.ColorMap = .{ .family = .diverging, .scale = .linear, .domain_min = -1.0, .domain_max = 1.0, .treatment = p.treatment, .dark_ground = p.dark() };
-    const lbl_w: f64 = if (narrow) 52 else 70;
-    const max_side: f64 = if (narrow) w - 2 * margin - lbl_w - 8 else (w - 2 * margin) * 0.50 - lbl_w;
+    const dense = m >= 8;
+    const stacked = narrow or dense;
+    const row_lbl_sz: f64 = if (dense) @max(6.2, body_sz - 0.8) else body_sz - 0.5;
+    const top_sz: f64 = if (dense) @max(6.2, body_sz - 0.8) else body_sz - (if (narrow) @as(f64, 1.0) else 1.2);
+    const val_sz: f64 = if (dense) @max(5.8, body_sz - 1.2) else body_sz - 0.7;
+    const min_cell_padding: f64 = 4.0;
+    // On dense (m >= 8) matrices, use consistent short collision-free IDs (C1..Cm) on both axes
+    // and place a full-name completeness register below the full-width matrix.
+    var annotations_omitted: bool = false;
+    var display_names = try z.alloc([]const u8, m);
+    var abbrev_any = false;
+    var max_row_w: f64 = 0;
+    const max_lbl_budget: f64 = if (dense) 28.0 else if (narrow) 48.0 else 72.0;
+    for (0..m) |i| {
+        const raw_name = data.numeric[i].name;
+        const meas = try fs.measure(1, raw_name, row_lbl_sz);
+        if (!dense and meas.advance <= max_lbl_budget) {
+            display_names[i] = raw_name;
+            max_row_w = @max(max_row_w, meas.advance);
+        } else {
+            abbrev_any = true;
+            const prefixes = [_][]const u8{ "C", "F", "V", "X", "A" };
+            var chosen: []const u8 = "";
+            var attempt: usize = i + 1;
+            outer: while (true) : (attempt += 1) {
+                for (prefixes) |pf| {
+                    const cand = try std.fmt.allocPrint(z, "{s}{d}", .{ pf, attempt });
+                    var collision = false;
+                    for (data.numeric) |other| {
+                        if (std.mem.eql(u8, other.name, cand)) {
+                            collision = true;
+                            break;
+                        }
+                    }
+                    if (!collision) {
+                        for (0..i) |prev| {
+                            if (std.mem.eql(u8, display_names[prev], cand)) {
+                                collision = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!collision) {
+                        chosen = cand;
+                        break :outer;
+                    }
+                }
+            }
+            display_names[i] = chosen;
+            max_row_w = @max(max_row_w, (try fs.measure(1, chosen, row_lbl_sz)).advance);
+        }
+    }
+    const lbl_w: f64 = @min(max_lbl_budget + 8.0, @max(if (narrow) @as(f64, 24.0) else 26.0, max_row_w + 8.0));
+    const max_side: f64 = if (stacked) w - 2 * margin - lbl_w - 4 else (w - 2 * margin) * 0.54 - lbl_w;
     const cell_sz: f64 = @min(if (narrow) @as(f64, 34) else 42, max_side / @as(f64, @floatFromInt(m)));
     const mat_side = cell_sz * @as(f64, @floatFromInt(m));
-    const mat_rect: s.Rect = .{ .x = margin + lbl_w, .y = y + (if (narrow) @as(f64, 22) else 28), .w = mat_side, .h = mat_side };
+    const mat_rect: s.Rect = .{ .x = margin + lbl_w, .y = y + (if (narrow) @as(f64, 22) else 24), .w = mat_side, .h = mat_side };
     try panels.append(z, .{ .id = "correlation_matrix", .rect = mat_rect, .x_domain = .{ -1, 1 }, .y_domain = .{ -1, 1 } });
 
     for (0..m) |i| {
-        // Row & column labels (stagger even/odd column headers on wide plates so full names fit without mid-word truncation!)
-        const col_name = data.numeric[i].name;
-        const short = if (col_name.len > 10 and narrow) try std.fmt.allocPrint(z, "{s}…", .{col_name[0..9]}) else col_name;
-        const rm = try fs.measure(1, short, body_sz - 0.5);
-        _ = try drawText(fs, b, p, "row label", short, @max(2, mat_rect.x - rm.advance - 5), mat_rect.y + (@as(f64, @floatFromInt(i)) + 0.5) * cell_sz + body_sz * 0.25, 1, body_sz - 0.5, .ink);
-        const top_lbl = if (narrow and col_name.len > 6) try std.fmt.allocPrint(z, "{s}…", .{col_name[0..5]}) else col_name;
-        const top_sz = body_sz - (if (narrow) @as(f64, 1.0) else 1.2);
+        const short = display_names[i];
+        const rm = try fs.measure(1, short, row_lbl_sz);
+        _ = try drawText(fs, b, p, "row label", short, @max(margin, mat_rect.x - rm.advance - 5), mat_rect.y + (@as(f64, @floatFromInt(i)) + 0.5) * cell_sz + row_lbl_sz * 0.3, 1, row_lbl_sz, .ink);
+        const top_lbl = display_names[i];
         const cm_m = try fs.measure(1, top_lbl, top_sz);
-        const stagger_y: f64 = if (!narrow and i % 2 == 1) -11.0 else 0.0;
-        const tx = @max(mat_rect.x - 10, @min(w - margin - cm_m.advance, mat_rect.x + (@as(f64, @floatFromInt(i)) + 0.5) * cell_sz - cm_m.advance * 0.5));
+        const stagger_y: f64 = if (!stacked and i % 2 == 1) -10.0 else 0.0;
+        const tx = @max(margin, @min(w - margin - cm_m.advance, mat_rect.x + (@as(f64, @floatFromInt(i)) + 0.5) * cell_sz - cm_m.advance * 0.5));
         _ = try drawText(fs, b, p, "col label", top_lbl, tx, mat_rect.y - 5 + stagger_y, 1, top_sz, .ink);
 
         for (0..m) |j| {
@@ -693,21 +884,25 @@ pub fn resolveAtlas(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_sc
                 const lum = cmap.luminance(sr.rgba);
                 const ink_c: s.Rgba = if (lum < 0.48) .{ .r = 0.96, .g = 0.96, .b = 0.95, .a = 1 } else .{ .r = 0.10, .g = 0.12, .b = 0.13, .a = 1 };
                 const vtxt = try displayMinus(z, try std.fmt.allocPrint(z, "{d:.2}", .{rv}));
-                const vm = try fs.measure(2, vtxt, body_sz - 0.7);
+                const vm = try fs.measure(2, vtxt, val_sz);
                 const vx = cr.x + (cell_sz - vm.advance) * 0.5;
-                const vy = cr.y + cell_sz * 0.5 + (body_sz - 0.7) * 0.32;
-                // Clean digit knockout on opaque monochrome hatched negative cells (never on transparent grounds).
-                if ((engraving or p.treatment == .mono) and rv < 0 and p.ground != .transparent) {
-                    const pad_x: f64 = 2.0;
-                    const pad_y: f64 = 1.6;
-                    try drawRect(b, "corr knockout", .{
-                        .x = vx - pad_x,
-                        .y = vy - (body_sz - 0.7) * 0.78 - pad_y * 0.5,
-                        .w = vm.advance + 2 * pad_x,
-                        .h = (body_sz - 0.7) * 0.96 + pad_y,
-                    }, .{ .fill = sr.rgba }, cr);
+                const vy = cr.y + cell_sz * 0.5 + val_sz * 0.32;
+                if (vm.advance > cell_sz - min_cell_padding) {
+                    annotations_omitted = true;
+                } else {
+                    // Clean digit knockout on opaque monochrome hatched negative cells (never on transparent grounds).
+                    if ((engraving or p.treatment == .mono) and rv < 0 and p.ground != .transparent) {
+                        const pad_x: f64 = 2.0;
+                        const pad_y: f64 = 1.6;
+                        try drawRect(b, "corr knockout", .{
+                            .x = vx - pad_x,
+                            .y = vy - val_sz * 0.78 - pad_y * 0.5,
+                            .w = vm.advance + 2 * pad_x,
+                            .h = val_sz * 0.96 + pad_y,
+                        }, .{ .fill = sr.rgba }, cr);
+                    }
+                    _ = try drawTextColor(fs, b, "corr val", vtxt, vx, vy, 2, val_sz, ink_c);
                 }
-                _ = try drawTextColor(fs, b, "corr val", vtxt, vx, vy, 2, body_sz - 0.7, ink_c);
             } else {
                 const sr = cm.mapValue(std.math.nan(f64));
                 try drawRect(b, "corr missing", cr, .{ .fill = sr.rgba, .stroke = p.get(.grid), .width = 0.4 }, null);
@@ -724,15 +919,15 @@ pub fn resolveAtlas(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_sc
     const cb_rect: s.Rect = .{ .x = mat_rect.x, .y = cb_y, .w = mat_side, .h = 9 };
     try drawColorBar(fs, b, p, cm, cb_rect, true, "Pearson r", body_sz - 1.0);
 
-    // Missingness & completeness spark-register (right on wide, below on narrow)
-    const mr_x: f64 = if (narrow) margin else mat_rect.x + mat_rect.w + 26;
-    var mr_y: f64 = if (narrow) cb_y + 48 else mat_rect.y;
-    const mr_w: f64 = if (narrow) w - 2 * margin else w - margin - mr_x;
+    // Missingness & completeness spark-register (right on sparse wide, below on narrow or dense m >= 8)
+    const mr_x: f64 = if (stacked) margin else mat_rect.x + mat_rect.w + 26;
+    var mr_y: f64 = if (stacked) cb_y + 42 else mat_rect.y;
+    const mr_w: f64 = if (stacked) w - 2 * margin else w - margin - mr_x;
     _ = try drawText(fs, b, p, "miss head", "Completeness & valid counts", mr_x, mr_y - 5, 1, body_sz, .ink);
-    const bar_w = @max(40.0, mr_w - (if (narrow) @as(f64, 86.0) else 112.0));
+    const bar_w = @max(40.0, mr_w - (if (narrow) @as(f64, 86.0) else if (stacked) @as(f64, 150.0) else 112.0));
     const bar_h: f64 = 10;
-    const row_step: f64 = 20;
-    for (data.numeric) |col| {
+    const row_step: f64 = if (dense) 14 else 20;
+    for (data.numeric, 0..) |col, ci| {
         const f = col.field;
         const frac: f64 = if (f.n_total > 0) @as(f64, @floatFromInt(f.n_valid)) / @as(f64, @floatFromInt(f.n_total)) else 0;
         const bg_r: s.Rect = .{ .x = mr_x, .y = mr_y + 4, .w = bar_w, .h = bar_h };
@@ -743,8 +938,7 @@ pub fn resolveAtlas(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_sc
             const val_rgba = if (p.treatment == .mono) color.Rgba{ .r = 0.25, .g = 0.25, .b = 0.25, .a = 1 } else p.get(.image);
             try drawRect(b, "valid bar", .{ .x = bg_r.x, .y = bg_r.y, .w = bar_w * frac, .h = bar_h }, .{ .fill = val_rgba }, null);
         }
-        const disp_col = if (narrow and col.name.len > 10) try std.fmt.allocPrint(z, "{s}…", .{col.name[0..9]}) else col.name;
-        const info = try std.fmt.allocPrint(z, "{s}  {d}/{d}", .{ disp_col, f.n_valid, f.n_total });
+        const info = try std.fmt.allocPrint(z, "{s}  {d}/{d}", .{ display_names[ci], f.n_valid, f.n_total });
         _ = try drawText(fs, b, p, "miss info", info, mr_x + bar_w + 5, mr_y + 12, 2, body_sz - 1.0, .ink);
         mr_y += row_step;
     }
@@ -754,10 +948,25 @@ pub fn resolveAtlas(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_sc
     else
         "Hatched cells (n/a): undefined (zero variance or < 2 pairs). Hatched bars: missing observations.";
     try wrapText(fs, b, p, hatch_note, mr_x, &mr_y, mr_w, body_sz - 0.8, .muted);
+    if (annotations_omitted) {
+        const disc = "Cell annotations omitted at narrow width for readability; cell colors retain correlation values and full precision is available in scene data.";
+        try wrapText(fs, b, p, disc, mr_x, &mr_y, mr_w, body_sz - 0.8, .muted);
+        mr_y += 6;
+    }
 
     out.panels = panels.items;
-    y = @max(cb_y + 34, mr_y) + margin;
-    b.height = y;
+    y = @max(cb_y + 34, mr_y) + 6;
+    if (abbrev_any) {
+        var key_buf: std.ArrayList(u8) = .empty;
+        try key_buf.appendSlice(z, "Column key: ");
+        for (data.numeric, 0..) |col, ci| {
+            if (ci > 0) try key_buf.appendSlice(z, "; ");
+            const item = try std.fmt.allocPrint(z, "{s} = {s}", .{ display_names[ci], col.name });
+            try key_buf.appendSlice(z, item);
+        }
+        try wrapText(fs, b, p, key_buf.items, margin, &y, w - 2 * margin, body_sz - 1.0, .muted);
+    }
+    b.height = y + margin;
     if (b.height > 1500) return error.LimitCanvas;
     return out;
 }

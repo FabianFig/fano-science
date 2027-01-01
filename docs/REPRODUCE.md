@@ -24,7 +24,6 @@ PY=python3
 
 ```powershell
 & $PY scripts/build_blend2d.py windows --zig $ZIG
-& $PY scripts/build_blend2d.py linux   --zig $ZIG
 ```
 
 ```sh
@@ -63,7 +62,7 @@ Local reconstruction applies to building from source. Public redistribution of c
 
 ### Linux x86_64 (`x86_64-linux-gnu`)
 
-Build natively on Linux or cross-compile from Windows and execute on Ubuntu 24.04:
+Run these commands on Ubuntu 24.04 x86_64.
 
 ```sh
 $ZIG build all fanosci shared-lib -Dtarget=x86_64-linux-gnu -Doptimize=ReleaseFast -p zig-out/linux-fast
@@ -103,11 +102,11 @@ The internal cross-platform parity runner script is not included in the public s
 
 ## 5. Package Runtime Bundles
 
-`scripts/package_bundles.py` (Python 3 stdlib only) stages executables, `assets/fonts/`, `third_party/licenses/`, `third_party/DEPENDENCIES.json`, `LICENSE`, and usage notes, preserves `0755` executable bits on Linux ELF binaries, and writes runtime archives plus `manifest.json` with SHA-256 digests.
+`scripts/package_bundles.py` (Python 3 stdlib only) stages executables, `assets/fonts/`, `third_party/licenses/`, `third_party/DEPENDENCIES.json`, `LICENSE`, and usage notes, and writes the Windows runtime and complete source archives plus `manifest.json` with SHA-256 digests.
 
 ```powershell
 & $PY scripts/package_bundles.py `
   --win-bin-dir   zig-out/bin `
-  --linux-bin-dir zig-out/linux-fast/bin `
+  --source-bundle `
   --out-dir       dist
 ```

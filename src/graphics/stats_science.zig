@@ -4,10 +4,12 @@
 //! and pairwise correlation matrices with honest degenerate/missingness states.
 const std = @import("std");
 const csv = @import("../input/csv.zig");
+const schema = @import("../input/schema.zig");
 const stats = @import("../science/stats.zig");
 
 pub const NumericColumn = struct {
     name: []const u8,
+    unit: []const u8 = "unknown",
     col_index: usize,
     field: stats.FieldResult,
     values: []const ?f64, // length == n_rows; null for missing
@@ -266,15 +268,21 @@ pub fn computeTransformedHistogram(a: std.mem.Allocator, sorted: []const f64, ki
 
 /// Analyze a parsed L01 CSV table once for L05 statistical figures.
 pub fn analyze(backing: std.mem.Allocator, table: csv.Table, group_col_name: ?[]const u8) !DatasetAnalysis {
+    return analyzeWithSchema(backing, table, group_col_name, .{});
+}
+
+/// Analyze a parsed L01 CSV table using an explicit draft-1 schema for types, units, and missing tokens.
+pub fn analyzeWithSchema(backing: std.mem.Allocator, table: csv.Table, group_col_name: ?[]const u8, supplied: schema.Schema) !DatasetAnalysis {
     var arena = std.heap.ArenaAllocator.init(backing);
     errdefer arena.deinit();
     const a = arena.allocator();
 
-    var insp = try stats.inspectTable(backing, table, null, .{});
+    var insp = try stats.inspectWithSchema(backing, table, null, .{}, supplied);
     errdefer insp.deinit();
 
     var num_cols: std.ArrayList(NumericColumn) = .empty;
     for (insp.value.results.fields, 0..) |field, ci| {
+        const col_def = supplied.find(field.name);
         if (!std.mem.eql(u8, field.type, "float64") and field.n_valid > 0) continue;
         // Include all-missing columns if their name/field type is not obviously text with values
         if (std.mem.eql(u8, field.type, "string") and field.n_valid > 0) continue;
@@ -282,7 +290,7 @@ pub fn analyze(backing: std.mem.Allocator, table: csv.Table, group_col_name: ?[]
         var valid_list: std.ArrayList(f64) = .empty;
         for (0..table.n_rows) |ri| {
             const tok = try table.at(ri, ci);
-            if (tok.len == 0) {
+            if (tok.len == 0 or schema.isMissing(tok, col_def.missing)) {
                 vals[ri] = null;
             } else {
                 const info = csv.classifyToken(tok) catch {
@@ -304,6 +312,7 @@ pub fn analyze(backing: std.mem.Allocator, table: csv.Table, group_col_name: ?[]
         }.less);
         try num_cols.append(a, .{
             .name = field.name,
+            .unit = try a.dupe(u8, col_def.unit),
             .col_index = ci,
             .field = field,
             .values = vals,
@@ -316,12 +325,13 @@ pub fn analyze(backing: std.mem.Allocator, table: csv.Table, group_col_name: ?[]
     if (group_col_name) |gname| {
         for (table.names, 0..) |name, ci| {
             if (!std.mem.eql(u8, name, gname)) continue;
+            const gdef = supplied.find(name);
             var labels: std.ArrayList([]const u8) = .empty;
             const row_grp = try a.alloc(?usize, table.n_rows);
             var omitted: usize = 0;
             for (0..table.n_rows) |ri| {
                 const tok = try table.at(ri, ci);
-                if (tok.len == 0) {
+                if (tok.len == 0 or schema.isMissing(tok, gdef.missing)) {
                     row_grp[ri] = null;
                     continue;
                 }

@@ -21,7 +21,7 @@ python3 scripts/build_blend2d.py linux --zig /path/to/zig
 
 The public source snapshot intentionally omits precompiled Linux GCC runtime objects (`third_party/gcc-runtime/_divxc3.o` and `_mulxc3.o`). Reconstruct them locally from the pinned Ubuntu 24.04 `libgcc-13-dev` package before building Linux targets.
 
-1. Acquire `libgcc-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb` from Ubuntu 24.04 package repositories (for example, `apt-get download libgcc-13-dev=13.3.0-6ubuntu2~24.04.2` on Ubuntu 24.04).
+1. Acquire `libgcc-13-dev_13.3.0-6ubuntu2~24.04.2_amd64.deb` from Ubuntu 24.04 package repositories (for example, `apt-get download libgcc-13-dev=13.3.0-6ubuntu2~24.04.2` on Ubuntu 24.04). If that revision has rotated out of the active index, retrieve the same revision from the Ubuntu archive and verify the digest below.
 2. Verify the package SHA-256:
    `577669ab6c521d0b874575d0a680b716cbc8bbdcd03840551c61fe249a4b7b4c`
 3. Extract and verify `_divxc3.o` and `_mulxc3.o`:
@@ -60,11 +60,11 @@ zig build test-graphics -Doptimize=ReleaseSafe
 
 ## Install a runtime bundle
 
-Extract an approved runtime archive into any directory. No source checkout is required. To use the Python adapter, point `PYTHONPATH` to `<bundle>/python` and `FANO_SCI_LIB` to the shared library:
+Extract the Windows runtime ZIP into any directory. For a local Linux build, point the Python adapter at the source checkout and installed shared library.
 
 ```sh
-export PYTHONPATH=/path/to/bundle/python
-export FANO_SCI_LIB=/path/to/bundle/libfano_sci.so
+export PYTHONPATH=/path/to/source/python
+export FANO_SCI_LIB=/path/to/source/zig-out/lib/libfano_sci.so
 python3 -c "import fano_sci; print(fano_sci.__version__, fano_sci.ABI_VERSION)"
 ```
 

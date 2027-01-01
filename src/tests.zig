@@ -386,3 +386,27 @@ test "S03.1 writeUtf16Stream handles partial writes, untouched failure fallback,
     try t.expectEqual(@as(usize, 4099), s7.out.items.len);
     try t.expectEqualSlices(u16, &.{ 0xD83D, 0xDE42, 0x96EA, 0 }, s7.out.items[4095..]);
 }
+
+test "csv delimiters comma semicolon tab and token preservation" {
+    const a = std.testing.allocator;
+    var t_semi = try csv.readTableFromBytesWithDelimiter(a, "a;\"b;c\"\r\n1.50;\"x\"\"y\"\r\n2.00;\r\n", .{}, .semicolon);
+    defer t_semi.deinit();
+    try std.testing.expectEqual(@as(usize, 2), t_semi.n_rows);
+    try std.testing.expectEqualStrings("b;c", t_semi.names[1]);
+    try std.testing.expectEqualStrings("1.50", try t_semi.at(0, 0));
+    try std.testing.expectEqualStrings("x\"y", try t_semi.at(0, 1));
+    try std.testing.expectEqualStrings("", try t_semi.at(1, 1));
+
+    var t_tab = try csv.readTableFromBytesWithDelimiter(a, "α\tβ\n10\t20\n", .{}, .tab);
+    defer t_tab.deinit();
+    try std.testing.expectEqual(@as(usize, 1), t_tab.n_rows);
+    try std.testing.expectEqualStrings("α", t_tab.names[0]);
+    try std.testing.expectEqualStrings("20", try t_tab.at(0, 1));
+
+    var t_def = try csv.readTableFromBytes(a, "x,y\n1,2\n", .{});
+    defer t_def.deinit();
+    try std.testing.expectEqualStrings("2", try t_def.at(0, 1));
+
+    try std.testing.expectError(error.RaggedRecord, csv.readTableFromBytesWithDelimiter(a, "a;b\n1;2;3\n", .{}, .semicolon));
+    try std.testing.expectError(error.InvalidCsv, csv.readTableFromBytesWithDelimiter(a, "a;b\n\"unterminated;2\n", .{}, .semicolon));
+}

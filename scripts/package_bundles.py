@@ -2,7 +2,7 @@
 
 Supports explicit allowlists, strict forbidden-path checks, SHA-256 manifest
 generation, executable bit preservation for Linux ELF binaries, and private
-private non-distributable labeling while third-party redistribution review remains open.
+distribution status for release assets and local Linux builds.
 
 Python 3 stdlib only.
 """
@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.0-alpha"
+VERSION = "0.2.0-alpha"
 
 FORBIDDEN_SUBSTRINGS = (
     "verification/",
@@ -31,7 +31,12 @@ FORBIDDEN_SUBSTRINGS = (
 )
 
 SOURCE_ALLOWLIST = (
+    ".github",
+    ".gitignore",
+    "CONTRIBUTING.md",
     "LICENSE",
+    "ROADMAP.md",
+    "gallery",
     "build.zig",
     "build.zig.zon",
     "README.md",
@@ -41,19 +46,18 @@ SOURCE_ALLOWLIST = (
     "examples",
     "scripts",
     "assets/fonts",
+    "third_party/blend2d",
     "third_party/eigen-5.0.1",
     "third_party/licenses",
     "third_party/DEPENDENCIES.json",
     "docs",
-    "fixtures/l02-1/rotation.json",
-    "fixtures/l07-1/ml-training-run.jsonl",
+    "fixtures",
 )
 
 USAGE_TEXT = (
-    "fano-sci 0.1.0-alpha standalone runtime bundle\n"
+    "fano-sci 0.2.0-alpha standalone runtime bundle\n"
     "==============================================\n\n"
     "First-party code: MIT License (Copyright (c) 2026 Fabian Figueroa; see LICENSE).\n"
-    "Private non-distributable candidate pending Linux GCC runtime redistribution review.\n"
     "All five bundled SIL OFL 1.1 fonts match official upstream releases byte-for-byte.\n\n"
     "Keep fonts/ adjacent to executables (SHA-256 verified at runtime).\n\n"
     "Examples:\n"
@@ -77,6 +81,8 @@ def assert_no_forbidden(rel: str) -> None:
     for bad in FORBIDDEN_SUBSTRINGS:
         if bad in norm:
             raise ValueError(f"Forbidden path detected in bundle: {norm}")
+    if Path(norm).suffix.lower() in {".o", ".obj", ".a", ".pdb", ".pyc"}:
+        raise ValueError(f"Forbidden build artifact: {norm}")
 
 
 def copy_if_exists(src: Path, dst: Path) -> bool:
@@ -89,7 +95,7 @@ def copy_if_exists(src: Path, dst: Path) -> bool:
 
 def stage_runtime(plat: str, bin_dir: Path, stage: Path, do_strip: bool, lib_dir: Path | None = None, include_dir: Path | None = None) -> dict[str, dict]:
     if stage.exists():
-        shutil.rmtree(stage)
+        raise FileExistsError(f"Stage directory already exists: {stage}")
     stage.mkdir(parents=True, exist_ok=True)
     ext = ".exe" if plat == "windows" else ""
     required_bins = [f"fanosci-figure{ext}", f"fanosci{ext}"]
@@ -140,6 +146,8 @@ def stage_runtime(plat: str, bin_dir: Path, stage: Path, do_strip: bool, lib_dir
     shutil.copy2(ROOT / "third_party" / "DEPENDENCIES.json", stage / "DEPENDENCIES.json")
     copy_if_exists(ROOT / "fixtures" / "l02-1" / "rotation.json", stage / "examples" / "rotation.json")
     copy_if_exists(ROOT / "fixtures" / "l07-1" / "ml-training-run.jsonl", stage / "examples" / "ml-training-run.jsonl")
+    copy_if_exists(ROOT / "fixtures" / "l05-1" / "integrated.csv", stage / "examples" / "integrated.csv")
+    copy_if_exists(ROOT / "examples" / "integrated.schema.json", stage / "examples" / "integrated.schema.json")
     (stage / "USAGE.txt").write_text(USAGE_TEXT, encoding="utf-8")
 
     records: dict[str, dict] = {}
@@ -153,15 +161,15 @@ def stage_runtime(plat: str, bin_dir: Path, stage: Path, do_strip: bool, lib_dir
 def build_source_bundle(out_dir: Path, stage_name: str = "source-dev") -> tuple[Path, dict[str, dict]]:
     stage = out_dir / stage_name
     if stage.exists():
-        shutil.rmtree(stage)
+        raise FileExistsError(f"Stage directory already exists: {stage}")
     stage.mkdir(parents=True, exist_ok=True)
     for rel in SOURCE_ALLOWLIST:
         src = ROOT / rel
         if not src.exists():
-            continue
+            raise FileNotFoundError(src)
         dst = stage / rel
         if src.is_dir():
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".zig-cache", "zig-out"))
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".zig-cache", "zig-out", "build"))
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
@@ -170,7 +178,7 @@ def build_source_bundle(out_dir: Path, stage_name: str = "source-dev") -> tuple[
         rel = fp.relative_to(stage).as_posix()
         assert_no_forbidden(rel)
         records[rel] = {"bytes": fp.stat().st_size, "sha256": sha256_file(fp)}
-    tar_path = out_dir / f"fano-sci-{VERSION}-source-dev.tar.gz"
+    tar_path = out_dir / f"fano-sci-{VERSION}-public-source-snapshot.tar.gz"
     with tarfile.open(tar_path, "w:gz", compresslevel=6) as tf:
         for fp in sorted(p for p in stage.rglob("*") if p.is_file()):
             rel = fp.relative_to(stage).as_posix()
@@ -203,7 +211,7 @@ def main() -> int:
         "schema_version": "fano-sci-bundle-manifest-2",
         "version": VERSION,
         "baseline": args.baseline,
-        "distribution_status": "PRIVATE_NON_DISTRIBUTABLE_CANDIDATE",
+        "distribution_status": "LOCAL_ONLY" if args.linux_bin_dir else "PENDING_PUBLICATION_APPROVAL",
         "archives": {},
         "files": {},
     }
