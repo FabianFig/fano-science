@@ -83,7 +83,7 @@ fn rectEq(a: s.Rect, b: s.Rect) bool {
 fn writeSvg(a: std.mem.Allocator, w: *std.Io.Writer, v: s.Value, fs: ?*const fonts.Fonts, title: []const u8, mode: SvgTextMode) !void {
     try w.print("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{d:.4}mm\" height=\"{d:.4}mm\" viewBox=\"0 0 {d:.4} {d:.4}\" color-interpolation=\"sRGB\" role=\"img\"><title>", .{ v.width_pt * 25.4 / 72, v.height_pt * 25.4 / 72, v.width_pt, v.height_pt });
     try escaped(w, title);
-    try w.writeAll("</title><desc>Fano Science 0.2.0-alpha vector SVG. Equal physical axis scales. No external fonts or resources.</desc>\n");
+    try w.writeAll("</title><desc>Fano Science 0.2.1-alpha vector SVG. Equal physical axis scales. No external fonts or resources.</desc>\n");
 
     const use_glyph_defs = (mode != .text and fs != null and v.glyph_runs.len > 0);
     const canonical_size: f64 = 100.0;

@@ -89,8 +89,12 @@ pub fn readTableFromBytesWithDelimiter(backing: std.mem.Allocator, data: []const
     errdefer arena.deinit();
     const a = arena.allocator();
     var names: std.ArrayList([]const u8) = .empty;
+    // Keep growable storage off the token arena. Interleaved arena allocations
+    // prevented freeing the previous slice storage each time the table grew.
     var tokens: std.ArrayList([]const u8) = .empty;
+    defer tokens.deinit(backing);
     var field: std.ArrayList(u8) = .empty;
+    defer field.deinit(backing);
     var estimate: usize = 0;
     if (data.len > limits.allocation_bytes / 4) return error.LimitAllocation;
     try charge(&estimate, 4 * data.len, limits.allocation_bytes);
@@ -135,7 +139,7 @@ pub fn readTableFromBytesWithDelimiter(backing: std.mem.Allocator, data: []const
                 chars += 1;
                 try charge(&estimate, 4, limits.allocation_bytes);
             }
-            try field.append(a, c);
+            try field.append(backing, c);
             i += 1;
         }
         if (!closed) return error.InvalidCsv;
@@ -147,7 +151,7 @@ pub fn readTableFromBytesWithDelimiter(backing: std.mem.Allocator, data: []const
                 if (std.mem.eql(u8, token, name)) return error.InvalidHeader;
             }
             try names.append(a, token);
-        } else try tokens.append(a, token);
+        } else try tokens.append(backing, token);
         col += 1;
         if (i < text.len and text[i] == delim) {
             i += 1;
@@ -157,7 +161,7 @@ pub fn readTableFromBytesWithDelimiter(backing: std.mem.Allocator, data: []const
                 if (header) return error.InvalidHeader;
                 if (col >= names.items.len) return error.RaggedRecord;
                 try charge(&estimate, 192, limits.allocation_bytes);
-                try tokens.append(a, "");
+                try tokens.append(backing, "");
                 col += 1;
             } else continue;
         }
@@ -173,7 +177,7 @@ pub fn readTableFromBytesWithDelimiter(backing: std.mem.Allocator, data: []const
     std.crypto.hash.sha2.Sha256.hash(data, &hash, .{});
     const hex = std.fmt.bytesToHex(hash, .lower);
     const owned_names = try names.toOwnedSlice(a);
-    const owned_tokens = try tokens.toOwnedSlice(a);
+    const owned_tokens = try a.dupe([]const u8, tokens.items);
     const hash_text = try a.dupe(u8, &hex);
     return .{ .arena = arena, .names = owned_names, .tokens = owned_tokens, .n_rows = rows, .source = .{ .sha256 = hash_text, .bytes = data.len }, .allocation_estimate = estimate };
 }

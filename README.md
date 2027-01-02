@@ -2,7 +2,7 @@
 
 Fano Science is a standalone native toolkit for matrix analysis, statistical inspection, and scientific figure generation written in Zig. It runs independently of Fano Terminal and exports PDF, SVG, and PNG figures from structured data.
 
-Current pre-release: [v0.2.0-alpha](https://github.com/FabianFig/fano-science/releases/tag/v0.2.0-alpha) (MIT License).
+This source prepares Fano Science v0.2.1-alpha (MIT License). Published versions are listed on the [Releases page](https://github.com/FabianFig/fano-science/releases).
 
 ![Undamped nonlinear pendulum phase portrait generated natively by Fano Science](gallery/pendulum-phase-paper180-color.png)
 
@@ -12,7 +12,7 @@ Current pre-release: [v0.2.0-alpha](https://github.com/FabianFig/fano-science/re
 
 ### Option A: Windows runtime bundle (`x86_64`)
 
-Download `fano-sci-0.2.0-alpha-x86_64-windows-runtime.zip` from the [v0.2.0-alpha release](https://github.com/FabianFig/fano-science/releases/tag/v0.2.0-alpha), verify its SHA-256 against `SHA256SUMS.txt`, and extract it to any directory. The packaged bundle includes `examples/` and `fonts/` adjacent to the executables.
+Download `fano-sci-0.2.1-alpha-x86_64-windows-runtime.zip` from its distribution, verify its SHA-256 against `SHA256SUMS.txt`, and extract it to any directory. The packaged bundle includes `examples/` and `fonts/` adjacent to the executables.
 
 ```powershell
 # Check versions
@@ -30,7 +30,7 @@ Download `fano-sci-0.2.0-alpha-x86_64-windows-runtime.zip` from the [v0.2.0-alph
 
 ### Option B: Build from source (Windows or Linux `x86_64`)
 
-Linux `x86_64` (Ubuntu 24.04) is qualified and buildable from source. A precompiled Linux runtime archive is not currently distributed in `v0.2.0-alpha`. See [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md) for full build steps.
+Linux `x86_64` (Ubuntu 24.04) is qualified and buildable from source. See [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md) for full build steps.
 
 From a built source checkout:
 
@@ -102,7 +102,7 @@ Key limitations:
 
 - Supported platforms are `x86_64-windows-gnu` and `x86_64-linux-gnu` (Ubuntu 24.04). macOS and ARM64 are unsupported.
 - Matrices are bounded to 128x128 in IEEE 754 binary64 arithmetic. Determinant rounding is exact over the computed `FullPivLU` factors, not a symbolic exact determinant for arbitrarily ill-conditioned inputs.
-- Persistent computational sessions are excluded from `v0.2.0-alpha`.
+- Persistent computational sessions are excluded from `v0.2.1-alpha`.
 
 Exact compiler version requirements, C ABI layout details, allocation tracking notes, and numerical edge cases are documented in [docs/INSTALL_AND_BUILD.md](docs/INSTALL_AND_BUILD.md), [docs/PUBLIC_API.md](docs/PUBLIC_API.md), and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 

@@ -128,7 +128,7 @@ pub const InspectResult = struct {
     results: struct { n_rows: usize, n_columns: usize, fields: []const FieldResult, row: ?RowResult },
     warnings: []const Warning,
     provenance: struct {
-        tool_version: []const u8 = "0.2.0-alpha",
+        tool_version: []const u8 = "0.2.1-alpha",
         implementation: []const u8 = "Zig",
         compiler: []const u8 = builtin.zig_version_string,
         platform: []const u8 = @tagName(builtin.os.tag),

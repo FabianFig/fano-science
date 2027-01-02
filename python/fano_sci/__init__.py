@@ -1,11 +1,11 @@
 """Python ctypes + optional NumPy adapter for the native Fano Science C ABI (v1).
 
-Local package (0.2.0-alpha); not published to PyPI or wheel-packaged.
+Local package (0.2.1-alpha); not published to PyPI or wheel-packaged.
 Works with Python 3 stdlib alone; interoperates cleanly with NumPy arrays via
 ``__array_interface__`` when NumPy is installed, without importing NumPy eagerly.
 """
 
-__version__ = "0.2.0-alpha"
+__version__ = "0.2.1-alpha"
 
 from .core import (
     ABI_VERSION,

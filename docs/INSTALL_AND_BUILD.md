@@ -60,7 +60,11 @@ zig build test-graphics -Doptimize=ReleaseSafe
 
 ## Install a runtime bundle
 
-Extract the Windows runtime ZIP into any directory. For a local Linux build, point the Python adapter at the source checkout and installed shared library.
+Compare the runtime archive's SHA-256 with `SHA256SUMS.txt` before extracting. On Windows, run `Get-FileHash -Algorithm SHA256 fano-sci-0.2.1-alpha-x86_64-windows-runtime.zip`. For the private Linux runtime candidate, run `sha256sum fano-sci-0.2.1-alpha-x86_64-linux-runtime.tar.gz`.
+
+Extract into a new directory and keep the supplied `fonts/` adjacent to the executables. From the extracted root, run `./fanosci --version`, `./fanosci-figure --version`, and `./fanosci-figure matrix examples/rotation.json --figure transformation --export smoke.svg`. Use `.exe` on Windows. The Linux bundle remains restricted to local verification pending the distribution compliance review described above.
+
+For a local Linux source build, point the Python adapter at the source checkout and installed shared library.
 
 ```sh
 export PYTHONPATH=/path/to/source/python

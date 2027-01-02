@@ -43,7 +43,8 @@ const usage = "Usage: fanosci-figure matrix INPUT|- --figure transformation|typo
     "       fanosci-figure delete --inline kitty (--image-id N [--placement-id M] | --all) [--hide-only] [--quiet 0|1|2]\n" ++
     "       fanosci-figure --help | -h | --version\n" ++
     "  [--input-format json|csv] [--eigen [--symmetric]] [--rank-tol ABS]\n" ++
-    "  [--x COL] [--y COL] [--group COL] [--schema PATH] [--delimiter comma|semicolon|tab] [--max-points N] [--scale linear|log10|symlog] [--linthresh VAL] [--no-ols]\n" ++
+    "  [--x COL] [--y COL] [--group COL] [--schema PATH] [--delimiter comma|semicolon|tab] [--max-points N] [--scale linear|log10|symlog] [--linthresh VAL] [--no-fit]\n" ++
+    "  --no-fit hides the scatter plot's OLS reference line and retains all fit statistics (--no-ols is also accepted).\n" ++
     "  [--up-to-step N] [--max-records N] [--ema ALPHA] [--y-scale linear|log10|symlog]\n" ++
     "  [--composition publication|engraving|terminal|narrow] [--width-mm 85|180]\n" ++
     "  [--image-width-px 240..4096] [--background light|dark|transparent]\n" ++
@@ -63,7 +64,21 @@ fn now(io: std.Io) i96 {
 pub fn main(init: std.process.Init) u8 {
     run(init) catch |err| {
         var buf: [300]u8 = undefined;
-        const msg = std.fmt.bufPrint(&buf, "fanosci-figure: {s}\n", .{@errorName(err)}) catch "fanosci-figure: failure\n";
+        const detail: []const u8 = switch (err) {
+            error.LimitInputBytes => ": input exceeds the command's byte limit; see the CLI reference",
+            error.LimitMetadataBytes => ": keep the CSV schema at or below 1 MiB",
+            error.LimitRows => ": CSV exceeds 100,000 data rows",
+            error.LimitColumns => ": CSV exceeds 128 columns",
+            error.LimitCells => ": CSV exceeds 1,000,000 data cells",
+            error.LimitFieldChars => ": CSV field exceeds 65,536 characters",
+            error.LimitAllocation => ": CSV exceeds the parser's 256 MiB allocation estimate; reduce rows or columns",
+            error.LimitFigureMemory => ": figure exceeds the 128 MiB live Zig allocation budget; reduce input rows or columns, or lower --max-points for dense scatter plots",
+            error.LimitScene, error.LimitSceneMemory => ": figure exceeds scene limits; for scatter, lower --max-points",
+            error.LimitOutputBytes => ": figure exceeds export size limits; reduce figure complexity",
+            error.OutOfMemory => ": allocator could not reserve memory; reduce the input size or column count",
+            else => "",
+        };
+        const msg = std.fmt.bufPrint(&buf, "fanosci-figure: {s}{s}\n", .{ @errorName(err), detail }) catch "fanosci-figure: failure\n";
         io_util.writeText(init.io, std.Io.File.stderr(), msg) catch {};
         if (err == error.Usage) io_util.writeText(init.io, std.Io.File.stderr(), usage) catch {};
         return exitStatus(err);
@@ -293,6 +308,13 @@ fn writeNew(io: std.Io, path: []const u8, bytes: []const u8) !void {
 }
 fn run(init: std.process.Init) !void {
     var alloc: metrics.Allocations = .{ .child = init.gpa };
+    return runWithAllocator(init, &alloc) catch |err| {
+        if (err == error.OutOfMemory and alloc.last_alloc_exceeded_limit) return error.LimitFigureMemory;
+        return err;
+    };
+}
+
+fn runWithAllocator(init: std.process.Init, alloc: *metrics.Allocations) !void {
     const a = alloc.allocator();
     var args = try std.process.Args.Iterator.initAllocator(init.minimal.args, a);
     defer args.deinit();
@@ -386,6 +408,7 @@ fn run(init: std.process.Init) !void {
     var opts: science.Options = .{};
     var view: layout.Options = .{};
     var sview: stats_layout.Options = .{};
+    var no_fit = false;
     var fview: fields_layout.Options = .{};
     var tview: telem_layout.Options = .{};
     var iview: img_layout.Options = .{};
@@ -433,6 +456,12 @@ fn run(init: std.process.Init) !void {
         }
         if (std.mem.eql(u8, arg, "--profile")) {
             profile = true;
+            continue;
+        }
+        if (std.mem.eql(u8, arg, "--no-fit")) {
+            if (!is_stats_cmd) return error.Usage;
+            no_fit = true;
+            sview.ols = false;
             continue;
         }
         if (std.mem.eql(u8, arg, "--no-ols")) {
@@ -1020,21 +1049,25 @@ fn run(init: std.process.Init) !void {
         sview.policy = view.policy;
         sview.title = if (title_set) title else null;
         const fig_kind = stats_fig orelse return error.Usage;
-        if (sview.max_points != null and fig_kind != .scatter) return error.Usage;
-        const csv_bytes = if (std.mem.eql(u8, path, "-")) try csv.readInputBytes(a, init.io, std.Io.File.stdin(), 32 * 1024 * 1024) else try io_util.readLocal(a, init.io, path, 32 * 1024 * 1024);
-        defer a.free(csv_bytes);
-        const t_read = now(init.io);
+        if ((sview.max_points != null or no_fit) and fig_kind != .scatter) return error.Usage;
+        const limits: csv.Limits = .{};
+        var t_read: i96 = undefined;
         var supplied_schema: schema.Schema = .{};
         defer supplied_schema.deinit();
-        if (stats_schema_path) |sp| {
-            const sbytes = io_util.readLocal(a, init.io, sp, (csv.Limits{}).metadata_bytes) catch |err| {
-                if (err == error.LimitInputBytes) return error.LimitMetadataBytes;
-                return err;
-            };
-            defer a.free(sbytes);
-            supplied_schema = try schema.parse(a, sbytes, .{});
-        }
-        var table = try csv.readTableFromBytesWithDelimiter(a, csv_bytes, .{}, csv_delimiter);
+        var table = blk: {
+            const csv_bytes = if (std.mem.eql(u8, path, "-")) try csv.readInputBytes(a, init.io, std.Io.File.stdin(), limits.input_bytes) else try io_util.readLocal(a, init.io, path, limits.input_bytes);
+            defer a.free(csv_bytes);
+            t_read = now(init.io);
+            if (stats_schema_path) |sp| {
+                const sbytes = io_util.readLocal(a, init.io, sp, limits.metadata_bytes) catch |err| {
+                    if (err == error.LimitInputBytes) return error.LimitMetadataBytes;
+                    return err;
+                };
+                defer a.free(sbytes);
+                supplied_schema = try schema.parse(a, sbytes, limits);
+            }
+            break :blk try csv.readTableFromBytesWithDelimiter(a, csv_bytes, limits, csv_delimiter);
+        };
         defer table.deinit();
         const t_parse = now(init.io);
         var analysis = try stats_sci.analyzeWithSchema(a, table, sview.group_col, supplied_schema);

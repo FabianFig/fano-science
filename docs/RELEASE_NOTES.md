@@ -1,18 +1,13 @@
-# Fano Science 0.2.0-alpha
+# Fano Science 0.2.1-alpha
 
-Fano Science 0.2.0-alpha provides a Windows x86_64 runtime ZIP and source
-builds for Windows x86_64 and Ubuntu 24.04 x86_64.
+This maintenance candidate is based on the public v0.2.0-alpha source.
 
-## Changes
+- Statistical figures release temporary correlation buffers between column pairs. The complete valid dataset still determines the statistics. The scatter marker cap continues to use deterministic stratified sampling.
+- Matrix transformation summary tables display concise scientific numbers. Close rank and conditioning comparisons retain additional precision, and machine-readable values retain full binary64 precision.
+- Scatter plots reserve a distinct open downward triangle for missing and unlisted groups, including in monochrome.
+- `--no-fit` hides the OLS reference line on scatter plots. Fit and residual statistics remain available. The existing `--no-ols` spelling is supported.
+- C ABI v1 and the public Python and Zig interfaces retain their existing contracts.
 
-- CSV inspection and statistical figures accept explicit comma, semicolon and tab delimiters.
-- Statistical figures accept column schemas, measurement units, missing tokens and custom titles.
-- Scatter plots can use a deterministic stratified marker cap. Missing group values have a separate bucket. Statistics still use the complete valid data.
-- Dense correlation atlases use short column identifiers and a full-name key. Narrow cells disclose omitted annotations while retaining correlation values in scene data.
-- The CLIs, Python adapter and generated metadata report `0.2.0-alpha`. C ABI v1 and the existing schema identifiers are unchanged.
+## Installation
 
-## Distribution
-
-Extract the Windows ZIP and keep the `fonts/` directory beside the executables.
-See the [installation and build guide](INSTALL_AND_BUILD.md) for local Linux builds.
-Linux runtime binaries and persistent computational sessions are outside this release.
+See the [installation and build guide](INSTALL_AND_BUILD.md) for checksum verification, Windows installation, and the private Ubuntu 24.04 x86_64 candidate. See the [CLI reference](CLI_REFERENCE.md) for CSV and scene limits. Independent acceptance is pending. Linux public redistribution requires the existing distribution compliance review.

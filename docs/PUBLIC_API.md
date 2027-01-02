@@ -1,6 +1,6 @@
 # Public API and consumer integration
 
-The public Zig module API (`@import("fano_sci")`) and the Python adapter are experimental in `0.2.0-alpha` and carry no permanent semver stability guarantee. The C ABI (`FANO_SCI_C_ABI_VERSION = 1`) is versioned independently of the software release version.
+The public Zig module API (`@import("fano_sci")`) and the Python adapter are experimental in `0.2.1-alpha` and carry no permanent semver stability guarantee. The C ABI (`FANO_SCI_C_ABI_VERSION = 1`) is versioned independently of the software release version.
 
 ## Build graph separation
 
@@ -27,7 +27,7 @@ The public Zig module API (`@import("fano_sci")`) and the Python adapter are exp
 
 ## Python adapter (`python/fano_sci/`)
 
-- Exported symbols in `fano_sci`: `__version__` (`"0.2.0-alpha"`), `ABI_VERSION` (`1`), `FanoSci`, `FanoSciError`, `MatrixSummary` (owned frozen Python dataclass), `StatusCode`, `as_contiguous_f64_2d`, `load_library`.
+- Exported symbols in `fano_sci`: `__version__` (`"0.2.1-alpha"`), `ABI_VERSION` (`1`), `FanoSci`, `FanoSciError`, `MatrixSummary` (owned frozen Python dataclass), `StatusCode`, `as_contiguous_f64_2d`, `load_library`.
 - Internal C structure: `fano_sci.core._CMatrixSummary` (`ctypes.sizeof(_CMatrixSummary) == 192` bytes on `x86_64`).
 - Library discovery: `load_library(path)` checks explicit `path`, then the `FANO_SCI_LIB` environment variable, then standard build locations under `zig-out/`.
 - NumPy interoperability: Python borrows aligned native-endian C-contiguous `<f8` `__array_interface__` storage without a Python-side copy (callers must keep the source object alive during direct `as_contiguous_f64_2d` calls). Inside the native C ABI boundary, `buildBorrowedSource` still copies the borrowed input bytes into an internal analysis buffer for finite-value validation and SHA-256 provenance., rejects `numpy.ma.MaskedArray` (`_mask` check), rejects non-`f64` dtypes, and enforces `max_dim=128` before copying non-contiguous views.

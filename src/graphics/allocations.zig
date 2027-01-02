@@ -7,6 +7,7 @@ pub const Allocations = struct {
     requested_bytes: usize = 0,
     live_bytes: usize = 0,
     peak_bytes: usize = 0,
+    last_alloc_exceeded_limit: bool = false,
     pub fn allocator(self: *Allocations) std.mem.Allocator {
         return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
     }
@@ -17,7 +18,8 @@ pub const Allocations = struct {
     }
     fn alloc(ctx: *anyopaque, len: usize, alignment: std.mem.Alignment, ret: usize) ?[*]u8 {
         const self: *Allocations = @ptrCast(@alignCast(ctx));
-        if (len > self.maximum - self.live_bytes) return null;
+        self.last_alloc_exceeded_limit = len > self.maximum - self.live_bytes;
+        if (self.last_alloc_exceeded_limit) return null;
         const p = self.child.rawAlloc(len, alignment, ret) orelse return null;
         self.requests += 1;
         self.growth(0, len);

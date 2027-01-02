@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.0-alpha"
+VERSION = "0.2.1-alpha"
 
 FORBIDDEN_SUBSTRINGS = (
     "verification/",
@@ -55,7 +55,7 @@ SOURCE_ALLOWLIST = (
 )
 
 USAGE_TEXT = (
-    "fano-sci 0.2.0-alpha standalone runtime bundle\n"
+    "fano-sci 0.2.1-alpha standalone runtime bundle\n"
     "==============================================\n\n"
     "First-party code: MIT License (Copyright (c) 2026 Fabian Figueroa; see LICENSE).\n"
     "All five bundled SIL OFL 1.1 fonts match official upstream releases byte-for-byte.\n\n"

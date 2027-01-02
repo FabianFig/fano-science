@@ -2,7 +2,7 @@ const std = @import("std");
 
 pub fn build(b: *std.Build) void {
     if (!std.mem.eql(u8, @import("builtin").zig_version_string, "0.17.1"))
-        @panic("fano-sci 0.2.0-alpha is qualified only with Zig 0.17.1");
+        @panic("fano-sci 0.2.1-alpha is qualified only with Zig 0.17.1");
 
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -120,7 +120,7 @@ pub fn build(b: *std.Build) void {
     const install_shared = b.addInstallArtifact(shared_lib, .{});
     b.step("shared-lib", "Build and install fano_sci C ABI shared library and header").dependOn(&install_shared.step);
 
-    // Convenience step for the standalone v0.2.0-alpha release install set.
+    // Convenience step for the standalone v0.2.1-alpha release install set.
     const all_step = b.step("all", "Build fanosci-figure, fanosci-figure-safe, specimen, and consumer-smoke");
     all_step.dependOn(&install_figure.step);
     all_step.dependOn(&install_figure_safe.step);

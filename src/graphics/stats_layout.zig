@@ -206,6 +206,16 @@ pub fn drawMarker(b: *s.Builder, id: []const u8, center: s.Point, shape: usize, 
     }
 }
 
+fn drawScatterMarker(b: *s.Builder, id: []const u8, center: s.Point, group: ?usize, radius: f64, rgba: s.Rgba, clip: ?s.Rect) !void {
+    if (group) |index| return drawMarker(b, id, center, index, radius, rgba, clip);
+    // An open downward triangle is reserved for missing or unlisted groups.
+    try b.poly(id, &.{
+        .{ .x = center.x, .y = center.y + radius * 1.15 },
+        .{ .x = center.x + radius * 1.05, .y = center.y - radius * 0.9 },
+        .{ .x = center.x - radius * 1.05, .y = center.y - radius * 0.9 },
+    }, true, .{ .stroke = rgba, .width = 0.85 }, clip);
+}
+
 fn drawAlignedStatRow(fs: *const fonts.Fonts, b: *s.Builder, p: color.Policy, label: []const u8, val_str: []const u8, x: f64, dec_x: f64, y: f64, size: f64) !void {
     const z = b.allocator();
     const disp = try displayMinus(z, val_str);
@@ -544,7 +554,7 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
     const b = &out.builder;
     const z = b.allocator();
     const p = o.policy;
-    const ps = try stats_sci.computePair(z, xc, yc);
+    const ps = try stats_sci.computePair(a, xc, yc);
     var panels: std.ArrayList(PanelRecord) = .empty;
 
     var y: f64 = margin + head_sz;
@@ -611,30 +621,33 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
 
         // Collect scale-eligible valid paired row indices so log10 exclusions never skew rendered counts.
         var eligible: std.ArrayList(usize) = .empty;
+        defer eligible.deinit(a);
         for (xc.values, yc.values, 0..) |ovx, ovy, ri| {
             if (ovx) |vx| if (ovy) |vy| {
-                if (xsc.map(vx) != null and ysc.map(vy) != null) try eligible.append(z, ri);
+                if (xsc.map(vx) != null and ysc.map(vy) != null) try eligible.append(a, ri);
             };
         }
         const n_elig = eligible.items.len;
         const cap_n = if (o.max_points) |mp| @min(mp, n_elig) else n_elig;
         const has_grp = data.group != null;
         const n_groups: usize = if (data.group) |g| g.labels.len + 1 else 1;
-        var buckets = try z.alloc(std.ArrayList(usize), n_groups);
+        const buckets = try a.alloc(std.ArrayList(usize), n_groups);
+        defer a.free(buckets);
         for (buckets) |*bk| bk.* = .empty;
+        defer for (buckets) |*bk| bk.deinit(a);
         var counts_before = try z.alloc(usize, n_groups);
         var counts_after = try z.alloc(usize, n_groups);
         @memset(counts_before, 0);
         @memset(counts_after, 0);
         for (eligible.items) |ri| {
             const gi: usize = if (data.group) |g| (g.row_group[ri] orelse g.labels.len) else 0;
-            try buckets[gi].append(z, ri);
+            if (cap_n < n_elig) try buckets[gi].append(a, ri);
             counts_before[gi] += 1;
         }
         var selected: std.ArrayList(usize) = .empty;
+        defer selected.deinit(a);
         const sampling_method: []const u8 = if (n_elig == 0) "none" else if (cap_n < n_elig) "deterministic_stratified_golden" else "all_eligible";
         if (cap_n >= n_elig) {
-            try selected.appendSlice(z, eligible.items);
             @memcpy(counts_after, counts_before);
         } else {
             var quotas = try z.alloc(usize, n_groups);
@@ -672,7 +685,8 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
                 const q = quotas[gi];
                 if (q == 0) continue;
                 const blen = bk.items.len;
-                const order = try z.alloc(usize, blen);
+                const order = try a.alloc(usize, blen);
+                defer a.free(order);
                 for (0..blen) |i| order[i] = i;
                 std.mem.sort(usize, order, {}, struct {
                     fn less(_: void, lhs: usize, rhs: usize) bool {
@@ -681,38 +695,37 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
                         return fl < fr;
                     }
                 }.less);
-                for (0..q) |k| try selected.append(z, bk.items[order[k]]);
+                for (0..q) |k| try selected.append(a, bk.items[order[k]]);
                 counts_after[gi] = q;
             }
         }
+        const rendered = if (cap_n < n_elig) selected.items else eligible.items;
         out.scatter_meta = .{
             .total_rows = data.table_rows,
             .valid_paired = ps.n_paired,
             .scale_eligible = n_elig,
-            .rendered_points = selected.items.len,
+            .rendered_points = rendered.len,
             .max_points = o.max_points,
             .sampling_method = sampling_method,
             .group_counts_before = counts_before,
             .group_counts_after = counts_after,
         };
-        const sub_text = if (selected.items.len < n_elig)
-            try std.fmt.allocPrint(z, "n_paired = {d} ({d}/{d} scale-eligible shown) · {d} missing pair · status: {s}", .{ ps.n_paired, selected.items.len, n_elig, ps.n_missing_pair, ps.status })
+        const sub_text = if (rendered.len < n_elig)
+            try std.fmt.allocPrint(z, "n_paired = {d} ({d}/{d} scale-eligible shown) · {d} missing pair · status: {s}", .{ ps.n_paired, rendered.len, n_elig, ps.n_missing_pair, ps.status })
         else if (n_elig < ps.n_paired)
             try std.fmt.allocPrint(z, "n_paired = {d} ({d} scale-eligible) · {d} missing pair · status: {s}", .{ ps.n_paired, n_elig, ps.n_missing_pair, ps.status })
         else
             try std.fmt.allocPrint(z, "n_paired = {d} · {d} missing pair · status: {s}", .{ ps.n_paired, ps.n_missing_pair, ps.status });
         _ = try drawText(fs, b, p, "subtitle", sub_text, margin, sub_y, 1, body_sz, .muted);
         const show_rugs = !narrow and n_elig <= 120;
-        for (selected.items) |ri| {
+        for (rendered) |ri| {
             const vx = xc.values[ri].?;
             const vy = yc.values[ri].?;
             const px = xsc.map(vx).?;
             const py = ysc.map(vy).?;
-            const is_missing_grp = has_grp and data.group.?.row_group[ri] == null;
-            const gi = if (has_grp and !is_missing_grp) data.group.?.row_group[ri].? else 0;
-            const col_pt = if (is_missing_grp) p.get(.muted) else if (has_grp) cmap.categoricalColor(gi, p.treatment) else p.get(.image);
-            const marker_shape: usize = if (is_missing_grp) 5 else gi;
-            try drawMarker(b, "scatter point", .{ .x = px, .y = py }, marker_shape, if (narrow) 2.2 else 2.6, col_pt, rect);
+            const group: ?usize = if (data.group) |g| g.row_group[ri] else 0;
+            const col_pt = if (group) |gi| (if (has_grp) cmap.categoricalColor(gi, p.treatment) else p.get(.image)) else p.get(.muted);
+            try drawScatterMarker(b, "scatter point", .{ .x = px, .y = py }, group, if (narrow) 2.2 else 2.6, col_pt, rect);
             if (show_rugs) {
                 try b.line("x rug", .{ .x = px, .y = rect.y + rect.h }, .{ .x = px, .y = rect.y + rect.h - 3.0 }, .{ .stroke = col_pt, .width = 0.4 }, rect);
                 try b.line("y rug", .{ .x = rect.x, .y = py }, .{ .x = rect.x + 3.0, .y = py }, .{ .stroke = col_pt, .width = 0.4 }, rect);
@@ -748,14 +761,14 @@ pub fn resolveScatter(a: std.mem.Allocator, fs: *const fonts.Fonts, data: stats_
         ry += row_h;
         for (g.labels, 0..) |lbl, gi| {
             const gc = cmap.categoricalColor(gi, p.treatment);
-            try drawMarker(b, "legend mark", .{ .x = rx + 5, .y = ry - body_sz * 0.3 }, gi, 2.7, gc, null);
+            try drawScatterMarker(b, "legend mark", .{ .x = rx + 5, .y = ry - body_sz * 0.3 }, gi, 2.7, gc, null);
             _ = try drawText(fs, b, p, "legend label", lbl, rx + 13, ry, 1, body_sz - 0.3, .ink);
             ry += row_h * 0.92;
         }
         const sampling = out.scatter_meta.?;
         if (sampling.group_counts_before.len != 0 and sampling.group_counts_before[g.labels.len] != 0) {
             const label = if (g.omitted_groups == 0) "Missing group" else "Missing or unlisted group";
-            try drawMarker(b, "legend mark", .{ .x = rx + 5, .y = ry - body_sz * 0.3 }, 5, 2.7, p.get(.muted), null);
+            try drawScatterMarker(b, "legend mark", .{ .x = rx + 5, .y = ry - body_sz * 0.3 }, null, 2.7, p.get(.muted), null);
             _ = try drawText(fs, b, p, "legend label", label, rx + 13, ry, 1, body_sz - 0.3, .ink);
             ry += row_h * 0.92;
         }

@@ -287,7 +287,8 @@ pub fn analyzeWithSchema(backing: std.mem.Allocator, table: csv.Table, group_col
         // Include all-missing columns if their name/field type is not obviously text with values
         if (std.mem.eql(u8, field.type, "string") and field.n_valid > 0) continue;
         const vals = try a.alloc(?f64, table.n_rows);
-        var valid_list: std.ArrayList(f64) = .empty;
+        const valid = try a.alloc(f64, field.n_valid);
+        var valid_count: usize = 0;
         for (0..table.n_rows) |ri| {
             const tok = try table.at(ri, ci);
             if (tok.len == 0 or schema.isMissing(tok, col_def.missing)) {
@@ -300,12 +301,14 @@ pub fn analyzeWithSchema(backing: std.mem.Allocator, table: csv.Table, group_col
                 if (info.class == .numeric or info.class == .underflow) {
                     if (std.math.isFinite(info.value)) {
                         vals[ri] = info.value;
-                        try valid_list.append(a, info.value);
+                        valid[valid_count] = info.value;
+                        valid_count += 1;
                     } else vals[ri] = null;
                 } else vals[ri] = null;
             }
         }
-        std.mem.sort(f64, valid_list.items, {}, struct {
+        const sorted = valid[0..valid_count];
+        std.mem.sort(f64, sorted, {}, struct {
             fn less(_: void, x: f64, y: f64) bool {
                 return x < y;
             }
@@ -316,7 +319,7 @@ pub fn analyzeWithSchema(backing: std.mem.Allocator, table: csv.Table, group_col
             .col_index = ci,
             .field = field,
             .values = vals,
-            .sorted = valid_list.items,
+            .sorted = sorted,
         });
     }
 
@@ -378,7 +381,9 @@ pub fn analyzeWithSchema(backing: std.mem.Allocator, table: csv.Table, group_col
                 }
                 corr_paired[i * m + j] = c.sorted.len;
             } else {
-                const ps = try computePair(a, num_cols.items[i], num_cols.items[j]);
+                // PairStats retains only scalar values and a static status string.
+                // Release temporary observation and rank buffers after each pair.
+                const ps = try computePair(backing, num_cols.items[i], num_cols.items[j]);
                 corr[i * m + j] = ps.pearson_r;
                 corr_status[i * m + j] = ps.status;
                 corr_paired[i * m + j] = ps.n_paired;

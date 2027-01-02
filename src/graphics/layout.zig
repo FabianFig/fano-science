@@ -82,6 +82,69 @@ fn displayScalar(a: std.mem.Allocator, v: f64, concise: bool) ![]const u8 {
     }
     return displayMinus(a, full);
 }
+
+/// Format the human-readable transformation register, independently of scene data.
+fn summaryScalar(a: std.mem.Allocator, value: f64, exact: bool) ![]const u8 {
+    if (value == 0) return "0";
+    if (std.math.isNan(value)) return "undefined";
+    if (std.math.isInf(value)) return if (value < 0) "−∞" else "∞";
+    if (exact or nearDisplayBoundary(@abs(value), std.math.floatMax(f64)))
+        return summaryExact(a, value);
+
+    var scientific: [64]u8 = undefined;
+    const exponent_text = try std.fmt.float.render(&scientific, value, .{ .precision = 7 });
+    const e = std.mem.indexOfScalar(u8, exponent_text, 'e').?;
+    const exponent = try std.fmt.parseInt(i32, exponent_text[e + 1 ..], 10);
+    var decimal: [64]u8 = undefined;
+    const raw = if (exponent >= -3 and exponent < 7)
+        try std.fmt.float.render(&decimal, value, .{ .mode = .decimal, .precision = @intCast(7 - exponent) })
+    else
+        exponent_text;
+    const exp_start = std.mem.indexOfScalar(u8, raw, 'e') orelse raw.len;
+    const mantissa = raw[0..exp_start];
+    const trimmed = if (std.mem.indexOfScalar(u8, mantissa, '.') != null)
+        std.mem.trimEnd(u8, std.mem.trimEnd(u8, mantissa, "0"), ".")
+    else
+        mantissa;
+    var buf: [64]u8 = undefined;
+    const short = try std.fmt.bufPrint(&buf, "{s}{s}", .{ trimmed, raw[exp_start..] });
+    const displayed = try std.fmt.parseFloat(f64, short);
+    if (displayed == 0 or !std.math.isFinite(displayed))
+        return summaryExact(a, value);
+    return std.mem.replaceOwned(u8, a, short, "-", "−");
+}
+
+fn summaryExact(a: std.mem.Allocator, value: f64) ![]const u8 {
+    const full = try numeric.scalar(a, value);
+    if (std.mem.indexOfScalar(u8, full, '-') == null) return full;
+    defer a.free(full);
+    return std.mem.replaceOwned(u8, a, full, "-", "−");
+}
+
+fn nearDisplayBoundary(value: f64, boundary: f64) bool {
+    return @abs(value - boundary) <= @max(@abs(value), @abs(boundary)) * 1e-7;
+}
+
+test "transformation summary formatting protects diagnostic boundaries" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expectEqualStrings("1.57674", try summaryScalar(a, 1.5767399999999998, false));
+    try std.testing.expectEqualStrings("0.42326", try summaryScalar(a, 0.42325999999999986, false));
+    try std.testing.expectEqualStrings("0", try summaryScalar(a, -0.0, false));
+    try std.testing.expectEqualStrings("−1e−15", try summaryScalar(a, -1e-15, false));
+    try std.testing.expectEqualStrings("1e100", try summaryScalar(a, 1e100, false));
+    try std.testing.expectEqualStrings("undefined", try summaryScalar(a, std.math.nan(f64), false));
+    try std.testing.expectEqualStrings("∞", try summaryScalar(a, std.math.inf(f64), false));
+    try std.testing.expectEqualStrings("−∞", try summaryScalar(a, -std.math.inf(f64), false));
+    const below = 0.9999999999999999;
+    try std.testing.expect(nearDisplayBoundary(below, 1));
+    try std.testing.expectEqual(below, try std.fmt.parseFloat(f64, try summaryScalar(a, below, true)));
+    const subnormal = std.math.floatTrueMin(f64);
+    try std.testing.expectEqual(subnormal, try std.fmt.parseFloat(f64, try std.mem.replaceOwned(u8, a, try summaryScalar(a, subnormal, false), "−", "-")));
+    const largest = std.math.floatMax(f64);
+    try std.testing.expectEqual(largest, try std.fmt.parseFloat(f64, try summaryScalar(a, largest, false)));
+}
 fn mapped(b: *s.Builder, id: []const u8, view: View, pts: []const f.Point, closed: bool, style: s.Style) !void {
     var stack_buf: [257]s.Point = undefined;
     const heap_buf = if (pts.len > stack_buf.len) try b.arena.child_allocator.alloc(s.Point, pts.len) else null;
@@ -485,6 +548,15 @@ pub fn resolve(a: std.mem.Allocator, fs: *const fonts.Fonts, m: f.Model, r: scie
     try b.line("register rule", .{ .x = margin, .y = register_y - 12 }, .{ .x = w - margin, .y = register_y - 12 }, .{ .stroke = p.get(.reference), .width = 0.45 }, null);
     const v = r.results;
     const d = v.determinant.?;
+    // Use exact values on both sides of a close rank comparison.
+    const exact_rank = nearDisplayBoundary(v.singular_values[0], v.rank_threshold) or
+        nearDisplayBoundary(v.singular_values[1], v.rank_threshold);
+    const sigma_1 = try summaryScalar(z, v.singular_values[0], exact_rank);
+    const sigma_2 = try summaryScalar(z, v.singular_values[1], exact_rank);
+    const threshold = try summaryScalar(z, v.rank_threshold, exact_rank);
+    const determinant = if (d.value) |q| try summaryScalar(z, q, false) else d.status;
+    const condition = if (v.condition.value) |q| try summaryScalar(z, q, nearDisplayBoundary(q, 1)) else conditionLabel(v.condition.status);
+    const log_det = if (d.log_abs) |q| try summaryScalar(z, q, false) else "undefined";
     const orientation = if (d.sign < 0) "orientation reversed" else if (d.sign > 0) "orientation preserved" else "computed zero determinant";
     const orientation_short = if (d.sign < 0) "reversed" else if (d.sign > 0) "preserved" else "computed zero";
     const below_res = if (m.image_circle != null) blk: {
@@ -504,37 +576,35 @@ pub fn resolve(a: std.mem.Allocator, fs: *const fonts.Fonts, m: f.Model, r: scie
         const dec_x = margin + 66;
         const row_h = note_size * 1.48;
 
-        try drawAlignedRow(fs, b, p, "σ₁", try numeric.scalar(z, v.singular_values[0]), margin, dec_x, left_y, note_size);
+        try drawAlignedRow(fs, b, p, "σ₁", sigma_1, margin, dec_x, left_y, note_size);
         left_y += row_h;
-        try drawAlignedRow(fs, b, p, "σ₂", try numeric.scalar(z, v.singular_values[1]), margin, dec_x, left_y, note_size);
+        try drawAlignedRow(fs, b, p, "σ₂", sigma_2, margin, dec_x, left_y, note_size);
         left_y += row_h;
-        const det_str = if (d.value) |val| try numeric.scalar(z, val) else d.status;
-        try drawAlignedRow(fs, b, p, "det A", det_str, margin, dec_x, left_y, note_size);
+        try drawAlignedRow(fs, b, p, "det A", determinant, margin, dec_x, left_y, note_size);
         left_y += row_h;
         if (d.value == null) {
-            try wrap(fs, b, p, try std.fmt.allocPrint(z, "Determinant sign {d}; log |det A| = {s}.", .{ d.sign, if (d.log_abs) |q| try displayMinus(z, try numeric.scalar(z, q)) else "undefined" }), margin, &left_y, col_w, note_size - 0.5);
+            try wrap(fs, b, p, try std.fmt.allocPrint(z, "Determinant sign {d}; log |det A| = {s}.", .{ d.sign, log_det }), margin, &left_y, col_w, note_size - 0.5);
         }
         try drawAlignedRow(fs, b, p, "rank", try std.fmt.allocPrint(z, "{d}", .{v.numerical_rank}), margin, dec_x, left_y, note_size);
-        try text(fs, b, p, "scientific note", try std.fmt.allocPrint(z, "(tol {s})", .{try displayMinus(z, try numeric.scalar(z, v.rank_threshold))}), dec_x + 12, left_y, 1, note_size - 0.8);
+        try text(fs, b, p, "scientific note", try std.fmt.allocPrint(z, "(tol {s})", .{threshold}), dec_x + 12, left_y, 1, note_size - 0.8);
         left_y += row_h;
-        const cond_str = if (v.condition.value) |q| try numeric.scalar(z, q) else conditionLabel(v.condition.status);
-        try drawAlignedRow(fs, b, p, "κ₂(A)", cond_str, margin, dec_x, left_y, note_size);
+        try drawAlignedRow(fs, b, p, "κ₂(A)", condition, margin, dec_x, left_y, note_size);
         left_y += row_h;
         if (v.eigen) |e| {
             for (e.eigenvalues, 0..) |ev, i| {
                 const sub = if (i == 0) "₁" else "₂";
                 const sym = try std.fmt.allocPrint(z, "λ{s}", .{sub});
                 const value = if (ev.imag == 0)
-                    try displayMinus(z, try numeric.scalar(z, ev.real))
+                    try summaryScalar(z, ev.real, false)
                 else
-                    try std.fmt.allocPrint(z, "{s} {s} {s}i", .{ try displayMinus(z, try numeric.scalar(z, ev.real)), if (ev.imag < 0) "−" else "+", try displayMinus(z, try numeric.scalar(z, @abs(ev.imag))) });
+                    try std.fmt.allocPrint(z, "{s} {s} {s}i", .{ try summaryScalar(z, ev.real, false), if (ev.imag < 0) "−" else "+", try summaryScalar(z, @abs(ev.imag), false) });
                 if (ev.imag == 0) {
                     try drawAlignedRow(fs, b, p, sym, value, margin, dec_x, left_y, note_size);
                     left_y += row_h;
                 } else {
                     try wrap(fs, b, p, try std.fmt.allocPrint(z, "{s} = {s}", .{ sym, value }), margin, &left_y, col_w, note_size);
                 }
-                try wrap(fs, b, p, try std.fmt.allocPrint(z, "residual {s}", .{try displayMinus(z, try numeric.scalar(z, e.residuals[i]))}), dec_x, &left_y, col_w - (dec_x - margin), note_size - 0.9);
+                try wrap(fs, b, p, try std.fmt.allocPrint(z, "residual {s}", .{try summaryScalar(z, e.residuals[i], false)}), dec_x, &left_y, col_w - (dec_x - margin), note_size - 0.9);
             }
         }
         if (m.image_circle != null and d.value != null) {
@@ -561,17 +631,16 @@ pub fn resolve(a: std.mem.Allocator, fs: *const fonts.Fonts, m: f.Model, r: scie
     } else if (screen) {
         // Compact terminal & narrow (560 px) register: concise display precision, full binary64 in JSON.
         const max_w = w - 2 * margin;
-        try wrap(fs, b, p, try std.fmt.allocPrint(z, "σ₁ = {s};  σ₂ = {s}", .{ try displayScalar(z, v.singular_values[0], true), try displayScalar(z, v.singular_values[1], true) }), margin, &register_y, max_w, note_size);
-        const det = if (d.value) |val| try displayScalar(z, val, true) else d.status;
-        try wrap(fs, b, p, try std.fmt.allocPrint(z, "det A = {s} ({s});  rank {d};  κ₂ = {s}", .{ det, orientation_short, v.numerical_rank, if (v.condition.value) |q| try displayScalar(z, q, true) else conditionLabel(v.condition.status) }), margin, &register_y, max_w, note_size);
-        if (d.value == null) try wrap(fs, b, p, try std.fmt.allocPrint(z, "det sign {d};  log |det A| = {s}", .{ d.sign, if (d.log_abs) |q| try displayScalar(z, q, true) else "undefined" }), margin, &register_y, max_w, note_size);
+        try wrap(fs, b, p, try std.fmt.allocPrint(z, "σ₁ = {s};  σ₂ = {s}", .{ sigma_1, sigma_2 }), margin, &register_y, max_w, note_size);
+        try wrap(fs, b, p, try std.fmt.allocPrint(z, "det A = {s} ({s});  rank {d} (tol {s});  κ₂ = {s}", .{ determinant, orientation_short, v.numerical_rank, threshold, condition }), margin, &register_y, max_w, note_size);
+        if (d.value == null) try wrap(fs, b, p, try std.fmt.allocPrint(z, "det sign {d};  log |det A| = {s}", .{ d.sign, log_det }), margin, &register_y, max_w, note_size);
         if (v.eigen) |e| {
             if (e.eigenvalues[0].imag == 0 and e.eigenvalues[1].imag == 0) {
-                try wrap(fs, b, p, try std.fmt.allocPrint(z, "λ₁ = {s};  λ₂ = {s}", .{ try displayScalar(z, e.eigenvalues[0].real, true), try displayScalar(z, e.eigenvalues[1].real, true) }), margin, &register_y, max_w, note_size);
+                try wrap(fs, b, p, try std.fmt.allocPrint(z, "λ₁ = {s};  λ₂ = {s}", .{ try summaryScalar(z, e.eigenvalues[0].real, false), try summaryScalar(z, e.eigenvalues[1].real, false) }), margin, &register_y, max_w, note_size);
             } else {
                 for (e.eigenvalues, 0..) |ev, i| {
                     const sub = if (i == 0) "₁" else "₂";
-                    const value = if (ev.imag == 0) try displayScalar(z, ev.real, true) else try std.fmt.allocPrint(z, "{s} {s} {s}i", .{ try displayScalar(z, ev.real, true), if (ev.imag < 0) "−" else "+", try displayScalar(z, @abs(ev.imag), true) });
+                    const value = if (ev.imag == 0) try summaryScalar(z, ev.real, false) else try std.fmt.allocPrint(z, "{s} {s} {s}i", .{ try summaryScalar(z, ev.real, false), if (ev.imag < 0) "−" else "+", try summaryScalar(z, @abs(ev.imag), false) });
                     try wrap(fs, b, p, try std.fmt.allocPrint(z, "λ{s} = {s}", .{ sub, value }), margin, &register_y, max_w, note_size);
                 }
             }
@@ -587,12 +656,11 @@ pub fn resolve(a: std.mem.Allocator, fs: *const fonts.Fonts, m: f.Model, r: scie
     } else {
         // 85 mm single-column publication register with atomic symbol = value wrapping.
         const max_w = w - 2 * margin;
-        try wrap(fs, b, p, try std.fmt.allocPrint(z, "σ₁ = {s};  σ₂ = {s}", .{ try displayMinus(z, try numeric.scalar(z, v.singular_values[0])), try displayMinus(z, try numeric.scalar(z, v.singular_values[1])) }), margin, &register_y, max_w, size);
-        const det = if (d.value) |val| try displayMinus(z, try numeric.scalar(z, val)) else d.status;
-        try wrap(fs, b, p, try std.fmt.allocPrint(z, "det A = {s}; {s}.", .{ det, orientation }), margin, &register_y, max_w, size);
-        try wrap(fs, b, p, try std.fmt.allocPrint(z, "Numerical rank {d}; threshold {s}. Rank is not a symbolic singularity test.", .{ v.numerical_rank, try displayMinus(z, try numeric.scalar(z, v.rank_threshold)) }), margin, &register_y, max_w, note_size);
-        try wrap(fs, b, p, try std.fmt.allocPrint(z, "κ₂ = {s}; {s}.", .{ if (v.condition.value) |q| try displayMinus(z, try numeric.scalar(z, q)) else "unrepresentable", conditionLabel(v.condition.status) }), margin, &register_y, max_w, note_size);
-        if (d.value == null) try wrap(fs, b, p, try std.fmt.allocPrint(z, "Determinant sign {d}; log |det A| = {s}.", .{ d.sign, if (d.log_abs) |q| try numeric.scalar(z, q) else "undefined" }), margin, &register_y, max_w, note_size);
+        try wrap(fs, b, p, try std.fmt.allocPrint(z, "σ₁ = {s};  σ₂ = {s}", .{ sigma_1, sigma_2 }), margin, &register_y, max_w, size);
+        try wrap(fs, b, p, try std.fmt.allocPrint(z, "det A = {s}; {s}.", .{ determinant, orientation }), margin, &register_y, max_w, size);
+        try wrap(fs, b, p, try std.fmt.allocPrint(z, "Numerical rank {d}; threshold {s}. Rank is not a symbolic singularity test.", .{ v.numerical_rank, threshold }), margin, &register_y, max_w, note_size);
+        try wrap(fs, b, p, try std.fmt.allocPrint(z, "κ₂ = {s}; {s}.", .{ if (v.condition.value != null) condition else "unrepresentable", conditionLabel(v.condition.status) }), margin, &register_y, max_w, note_size);
+        if (d.value == null) try wrap(fs, b, p, try std.fmt.allocPrint(z, "Determinant sign {d}; log |det A| = {s}.", .{ d.sign, log_det }), margin, &register_y, max_w, note_size);
         if (m.image_circle != null) {
             const key85 = if (lattice_clipped)
                 "Equal x/y scale. Dashed: unit circle; solid: its image. Dotted image lattice is clipped. Circle / square: first / second basis endpoint."
@@ -607,7 +675,7 @@ pub fn resolve(a: std.mem.Allocator, fs: *const fonts.Fonts, m: f.Model, r: scie
         if (v.eigen) |e| {
             for (e.eigenvalues, 0..) |ev, i| {
                 const sub = if (i == 0) "₁" else "₂";
-                const value = if (ev.imag == 0) try numeric.scalar(z, ev.real) else try std.fmt.allocPrint(z, "{s} {s} {s}i", .{ try numeric.scalar(z, ev.real), if (ev.imag < 0) "−" else "+", try numeric.scalar(z, @abs(ev.imag)) });
+                const value = if (ev.imag == 0) try summaryScalar(z, ev.real, false) else try std.fmt.allocPrint(z, "{s} {s} {s}i", .{ try summaryScalar(z, ev.real, false), if (ev.imag < 0) "−" else "+", try summaryScalar(z, @abs(ev.imag), false) });
                 try wrap(fs, b, p, try std.fmt.allocPrint(z, "λ{s} = {s}", .{ sub, value }), margin, &register_y, max_w, note_size);
             }
             try wrap(fs, b, p, "Eigen residuals retained in scene JSON.", margin, &register_y, max_w, note_size);
